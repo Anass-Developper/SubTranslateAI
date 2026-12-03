@@ -6,7 +6,12 @@ import { dirname, resolve } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { DesktopApi, DesktopStatus } from '../src/contracts.js';
+import type {
+  DesktopApi,
+  DesktopStatus,
+  SrtExportProgress,
+  SrtExportResult,
+} from '../src/contracts.js';
 
 const html = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), '../src/index.html'),
@@ -64,6 +69,7 @@ async function startDesktop(overrides: Partial<DesktopApi> = {}) {
       message: '',
     })),
     openExtensionsPage: vi.fn(),
+    getSrtPreviewEnabled: vi.fn(async () => false),
     onProgress: vi.fn(),
     onUpdateStatus: vi.fn(),
     ...overrides,
@@ -148,5 +154,78 @@ describe('desktop first launch', () => {
     expect(install).toHaveBeenCalledTimes(1);
     expect(el('#global-message').textContent).toContain('test failure');
     expect(button.disabled).toBe(false);
+  });
+});
+
+describe('desktop SRT preview renderer', () => {
+  it('keeps the experimental page inaccessible by default', async () => {
+    await startDesktop();
+    const link = el<HTMLButtonElement>('#srt-preview-link');
+    expect(link.hidden).toBe(true);
+    link.click();
+    expect(el('[data-page="srt"]').hidden).toBe(true);
+    expect(el('[data-page="home"]').hidden).toBe(false);
+  });
+
+  it('requires the local engine before opening native dialogs', async () => {
+    const exportSrt = vi.fn(async (): Promise<SrtExportResult> => ({ kind: 'cancelled' }));
+    await startDesktop({
+      getSrtPreviewEnabled: async () => true,
+      exportSrt,
+      onSrtProgress: () => () => {},
+    });
+    const link = el<HTMLButtonElement>('#srt-preview-link');
+    expect(link.hidden).toBe(false);
+    link.click();
+    const submit = el<HTMLButtonElement>('#srt-start');
+    expect(submit.disabled).toBe(true);
+    expect(el('#srt-message').textContent).toContain('Start the local engine');
+    submit.click();
+    expect(exportSrt).not.toHaveBeenCalled();
+  });
+
+  it('drives export from the language form, shows progress, and handles cancel', async () => {
+    let reportProgress: ((progress: SrtExportProgress) => void) | undefined;
+    let finishExport: ((result: SrtExportResult) => void) | undefined;
+    const exportSrt = vi.fn(
+      () =>
+        new Promise<SrtExportResult>((resolve) => {
+          finishExport = resolve;
+        }),
+    );
+    const cancelSrt = vi.fn(async () => finishExport?.({ kind: 'cancelled' }));
+    await startDesktop({
+      getStatus: async () => ({
+        ...inactiveStatus,
+        ollamaReachable: true,
+        ollamaInstalled: true,
+        modelInstalled: true,
+      }),
+      getSrtPreviewEnabled: async () => true,
+      exportSrt,
+      cancelSrt,
+      onSrtProgress: (callback) => {
+        reportProgress = callback;
+        return () => {};
+      },
+    });
+    el('#srt-preview-link').click();
+    expect(el('[data-page="srt"]').hidden).toBe(false);
+    expect(document.activeElement).toBe(el('[data-page="srt"]'));
+    el<HTMLSelectElement>('#srt-source').value = 'en';
+    el<HTMLSelectElement>('#srt-target').value = 'zh';
+    const submit = el<HTMLButtonElement>('#srt-start');
+    const cancel = el<HTMLButtonElement>('#srt-cancel');
+    submit.click();
+    expect(exportSrt).toHaveBeenCalledWith({ source: 'en', target: 'zh' });
+    expect(submit.disabled).toBe(true);
+    reportProgress?.({ translated: 12, total: 15 });
+    expect(el('#srt-message').textContent).toBe('12 of 15 subtitles translated.');
+    expect(el<HTMLProgressElement>('#srt-progress').value).toBe(12);
+    cancel.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cancelSrt).toHaveBeenCalledOnce();
+    expect(el('#srt-message').textContent).toBe('Translation cancelled. No file was created.');
+    expect(submit.disabled).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import type {
   DesktopStatus,
   InstallResult,
   SaveControlSettingsInput,
+  SrtExportResult,
   UpdateStatus,
 } from './contracts.js';
 
@@ -26,6 +27,35 @@ const api: DesktopApi = {
     ipcRenderer.invoke('desktop:open-extensions-page', browser) as Promise<void>,
   openOllamaDownload: () => ipcRenderer.invoke('desktop:open-ollama-download') as Promise<void>,
   copyDiagnostics: () => ipcRenderer.invoke('desktop:copy-diagnostics') as Promise<void>,
+  getSrtPreviewEnabled: () => ipcRenderer.invoke('desktop:srt-preview-enabled') as Promise<boolean>,
+  exportSrt: (request) =>
+    ipcRenderer.invoke('desktop:export-srt', request) as Promise<SrtExportResult>,
+  cancelSrt: () => ipcRenderer.invoke('desktop:cancel-srt') as Promise<void>,
+  onSrtProgress(callback) {
+    const listener = (_event: Electron.IpcRendererEvent, progress: unknown): void => {
+      if (
+        !progress ||
+        typeof progress !== 'object' ||
+        !('translated' in progress) ||
+        !('total' in progress)
+      )
+        return;
+      const { translated, total } = progress;
+      if (
+        typeof translated === 'number' &&
+        typeof total === 'number' &&
+        Number.isSafeInteger(translated) &&
+        Number.isSafeInteger(total) &&
+        translated >= 0 &&
+        translated <= total &&
+        total <= 10_000
+      ) {
+        callback({ translated, total });
+      }
+    };
+    ipcRenderer.on('desktop:srt-progress', listener);
+    return () => ipcRenderer.removeListener('desktop:srt-progress', listener);
+  },
   onProgress(callback) {
     const listener = (_event: Electron.IpcRendererEvent, message: unknown): void => {
       if (typeof message === 'string') callback(message);

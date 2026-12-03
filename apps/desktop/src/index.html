@@ -484,6 +484,7 @@
         </div>
         <nav aria-label="Navigation principale">
           <button data-page-target="home" data-active="true" aria-current="page">Accueil</button>
+          <button id="srt-preview-link" data-page-target="srt" hidden>Traduire un SRT</button>
           <button data-page-target="settings">Réglages</button>
           <button data-page-target="help">Aide</button>
         </nav>
@@ -579,6 +580,54 @@
               hidden
             ></progress>
           </section>
+        </section>
+
+        <section data-page="srt" aria-labelledby="srt-title" tabindex="-1" hidden>
+          <p class="eyebrow">Aperçu expérimental</p>
+          <h2 id="srt-title">Traduire un fichier SRT</h2>
+          <p class="lead">
+            Crée un nouveau fichier de sous-titres sans modifier les timecodes ni envoyer le texte
+            dans le cloud.
+          </p>
+          <form id="srt-export-form">
+            <section class="card">
+              <h3>Choisis les langues</h3>
+              <div class="setting-row">
+                <label class="setting-title" for="srt-source">Langue du fichier d’origine</label>
+                <select id="srt-source">
+                  <option value="auto">Détection automatique</option>
+                  <option value="en">Anglais</option>
+                  <option value="fr">Français</option>
+                  <option value="zh">Chinois simplifié</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <label class="setting-title" for="srt-target">Langue du nouveau fichier</label>
+                <select id="srt-target">
+                  <option value="fr">Français</option>
+                  <option value="zh">Chinois simplifié</option>
+                </select>
+              </div>
+              <p class="setup-note">
+                Choisis un fichier SRT en UTF-8 de 2 Mio maximum, puis un nom de sortie libre. Un
+                fichier existant ne sera jamais écrasé.
+              </p>
+              <div class="actions">
+                <button class="button" type="submit" id="srt-start" disabled>
+                  Choisir le fichier SRT…
+                </button>
+                <button class="button secondary" type="button" id="srt-cancel" hidden>
+                  Annuler la traduction
+                </button>
+              </div>
+              <progress
+                id="srt-progress"
+                aria-label="Progression de la traduction"
+                hidden
+              ></progress>
+              <p class="form-message" id="srt-message" role="status" aria-live="polite"></p>
+            </section>
+          </form>
         </section>
 
         <section data-page="settings" aria-labelledby="settings-title" tabindex="-1" hidden>

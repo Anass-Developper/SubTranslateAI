@@ -1,4 +1,10 @@
-import type { ControlPanelState, DesktopStatus, UpdateStatus } from './contracts.js';
+import type {
+  ControlPanelState,
+  DesktopStatus,
+  SrtExportProgress,
+  SrtExportResult,
+  UpdateStatus,
+} from './contracts.js';
 import {
   isInterfaceLanguage,
   resolveInterfaceLocale,
@@ -6,6 +12,7 @@ import {
   translateStaticText,
   type InterfaceLanguage,
   type InterfaceLocale,
+  type MessageKey,
 } from './i18n.js';
 
 const message = requiredElement('global-message');
@@ -19,6 +26,19 @@ const clearCacheButton = requiredButton('clear-cache');
 const interfaceLanguageSelect = requiredSelect('interface-language');
 const settingsForm = requiredForm('settings-form');
 const settingsMessage = requiredElement('settings-message');
+const srtLink = requiredButton('srt-preview-link');
+const srtForm = requiredForm('srt-export-form');
+const srtStartButton = requiredButton('srt-start');
+const srtCancelButton = requiredButton('srt-cancel');
+const srtSource = requiredSelect('srt-source');
+const srtTarget = requiredSelect('srt-target');
+const srtMessage = requiredElement('srt-message');
+const srtProgressBar = requiredElement('srt-progress') as HTMLProgressElement;
+let srtEnabled = false;
+let srtBusy = false;
+let srtCancelling = false;
+let srtProgress: SrtExportProgress | undefined;
+let srtResult: SrtExportResult | undefined;
 let settingsDirty = false;
 let setupRequested = false;
 let languagePreference: InterfaceLanguage = 'auto';
@@ -69,6 +89,7 @@ window.subTranslate.onProgress((progressMessage) => {
 window.subTranslate.onUpdateStatus(updateUpdatePanel);
 
 applyLocale(false);
+void initializeSrtPreview();
 void refreshAll();
 setInterval(() => void refreshStatus(), 5_000);
 setInterval(() => void refreshControlPanel(), 20_000);
@@ -116,6 +137,7 @@ function updateStatus(status: DesktopStatus): void {
     translate(locale, status.modelInstalled ? 'modelReady' : 'modelMissing'),
   );
   renderSetupButton(status);
+  if (srtEnabled) renderSrtPreview();
   if (status.serverError) message.textContent = status.serverError;
   else if (isLocalEngineReady(status) && !status.setupBusy) {
     if (message.textContent !== readyLabel) message.textContent = readyLabel;
@@ -255,7 +277,110 @@ function updateUpdatePanel(status: UpdateStatus): void {
   installUpdateButton.hidden = status.phase !== 'downloaded';
 }
 
+async function initializeSrtPreview(): Promise<void> {
+  try {
+    srtEnabled = await window.subTranslate.getSrtPreviewEnabled();
+  } catch {
+    return;
+  }
+  if (!srtEnabled) return;
+  srtLink.hidden = false;
+  window.subTranslate.onSrtProgress((progress) => {
+    if (!srtBusy) return;
+    srtProgress = progress;
+    renderSrtPreview();
+  });
+  srtForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void exportSrt();
+  });
+  srtCancelButton.addEventListener('click', () => void cancelSrt());
+  renderSrtPreview();
+}
+
+async function exportSrt(): Promise<void> {
+  if (!srtEnabled || srtBusy || !isLocalEngineReady(latestStatus)) return;
+  const source = srtSource.value;
+  const target = srtTarget.value;
+  if (
+    (source !== 'auto' && source !== 'en' && source !== 'fr' && source !== 'zh') ||
+    (target !== 'fr' && target !== 'zh')
+  ) {
+    srtResult = { kind: 'invalid' };
+    renderSrtPreview();
+    return;
+  }
+  srtBusy = true;
+  srtResult = undefined;
+  srtProgress = undefined;
+  renderSrtPreview();
+  try {
+    srtResult = await window.subTranslate.exportSrt({ source, target });
+  } catch {
+    srtResult = { kind: 'failed' };
+  } finally {
+    srtBusy = false;
+    srtCancelling = false;
+    renderSrtPreview();
+  }
+}
+
+async function cancelSrt(): Promise<void> {
+  if (!srtBusy || srtCancelling) return;
+  srtCancelling = true;
+  renderSrtPreview();
+  try {
+    await window.subTranslate.cancelSrt();
+  } catch {
+    srtCancelling = false;
+    renderSrtPreview();
+  }
+}
+
+function renderSrtPreview(): void {
+  const ready = isLocalEngineReady(latestStatus);
+  srtStartButton.disabled = !ready || srtBusy;
+  srtCancelButton.hidden = !srtBusy;
+  srtCancelButton.disabled = srtCancelling;
+  srtSource.disabled = srtBusy;
+  srtTarget.disabled = srtBusy;
+  srtProgressBar.hidden = !srtBusy;
+  if (srtProgress) {
+    srtProgressBar.max = srtProgress.total;
+    srtProgressBar.value = srtProgress.translated;
+  } else {
+    srtProgressBar.removeAttribute('value');
+  }
+
+  let messageKey: MessageKey | undefined;
+  if (srtBusy) {
+    messageKey = srtCancelling ? 'srtCancelling' : srtProgress ? 'srtProgress' : 'srtPreparing';
+  } else if (srtResult) {
+    const labels: Record<SrtExportResult['kind'], MessageKey> = {
+      complete: 'srtSuccess',
+      cancelled: 'srtCancelled',
+      invalid: 'srtInvalid',
+      unavailable: 'srtNotReady',
+      busy: 'srtBusy',
+      exists: 'srtExists',
+      failed: 'srtFailed',
+    };
+    messageKey = labels[srtResult.kind];
+  } else if (!ready) {
+    messageKey = 'srtNotReady';
+  }
+
+  const text = messageKey
+    ? translate(locale, messageKey, {
+        ...(srtProgress ?? {}),
+        ...(srtResult?.kind === 'complete' ? { count: srtResult.count } : {}),
+      })
+    : '';
+  if (srtMessage.textContent !== text) srtMessage.textContent = text;
+}
+
 function selectPage(page: string): void {
+  if (page === 'srt' && !srtEnabled) return;
   for (const element of document.querySelectorAll<HTMLElement>('[data-page]')) {
     element.hidden = element.dataset.page !== page;
   }
@@ -340,4 +465,5 @@ function applyLocale(rerender = true): void {
   if (!rerender) return;
   if (latestStatus) updateStatus(latestStatus);
   if (latestUpdateStatus) updateUpdatePanel(latestUpdateStatus);
+  if (srtEnabled) renderSrtPreview();
 }

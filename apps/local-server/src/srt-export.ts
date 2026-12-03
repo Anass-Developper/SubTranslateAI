@@ -2,6 +2,7 @@ import { constants } from 'node:fs';
 import { link, lstat, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
   TranslateBatchResponseSchema,
@@ -41,6 +42,7 @@ export interface TranslateSrtOptions {
   target: Target;
   source?: Source;
   port: number;
+  signal?: AbortSignal;
   onProgress?: (translated: number, total: number) => void;
 }
 
@@ -155,13 +157,15 @@ async function checkOutput(path: string): Promise<void> {
   }
 }
 
-async function writeOutput(path: string, content: string): Promise<void> {
+async function writeOutput(path: string, content: string, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
   const temporaryDirectory = await mkdtemp(join(dirname(path), '.subtranslate-'));
   const temporaryFile = join(temporaryDirectory, 'output.srt');
   try {
-    await writeFile(temporaryFile, content, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    await writeFile(temporaryFile, content, { encoding: 'utf8', mode: 0o600, flag: 'wx', signal });
     // Publishing the completed file with a hard link is atomic and never replaces an existing path.
     // On filesystems without hard links, fail rather than falling back to an unsafe rename.
+    signal?.throwIfAborted();
     await link(temporaryFile, path).catch((error: unknown) => {
       if (errorCode(error) === 'EEXIST') assertNoOverwrite();
       if (['ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'EXDEV'].includes(errorCode(error) ?? '')) {
@@ -187,8 +191,10 @@ function requestLocal(
   path: '/health' | '/translate/batch',
   timeoutMs: number,
   body?: string,
+  signal?: AbortSignal,
 ): Promise<LocalResponse> {
   return new Promise((resolveResponse, reject) => {
+    const timeout = AbortSignal.timeout(timeoutMs);
     // Use a direct per-request socket: no proxy environment variables, DNS, or redirects.
     const wire = request(
       {
@@ -198,7 +204,7 @@ function requestLocal(
         path,
         method: body === undefined ? 'GET' : 'POST',
         agent: false,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         ...(body === undefined
           ? {}
           : {
@@ -236,11 +242,12 @@ function requestLocal(
   });
 }
 
-async function requireLocalServer(port: number): Promise<void> {
+async function requireLocalServer(port: number, signal?: AbortSignal): Promise<void> {
   let response: LocalResponse;
   try {
-    response = await requestLocal(port, '/health', 5_000);
+    response = await requestLocal(port, '/health', 5_000, undefined, signal);
   } catch {
+    signal?.throwIfAborted();
     throw new Error(
       `Cannot reach SubTranslateAI at ${BASE_PATH}:${port}. Start the desktop app and local engine first.`,
     );
@@ -268,16 +275,17 @@ async function requireLocalServer(port: number): Promise<void> {
 async function postBatch(
   port: number,
   inputs: TranslateBatchCue[],
+  signal?: AbortSignal,
 ): Promise<TranslateBatchResult[]> {
   const body = JSON.stringify({ cues: inputs });
-  const send = () => requestLocal(port, '/translate/batch', REQUEST_TIMEOUT_MS, body);
+  const send = () => requestLocal(port, '/translate/batch', REQUEST_TIMEOUT_MS, body, signal);
   let response = await send();
   if (response.status === 429) {
     const providedSeconds = Number(response.headers['retry-after'] ?? '60');
     const seconds = Number.isFinite(providedSeconds)
       ? Math.min(120, Math.max(1, providedSeconds))
       : 60;
-    await new Promise((resume) => setTimeout(resume, seconds * 1_000));
+    await sleep(seconds * 1_000, undefined, { signal });
     response = await send();
   }
   if (response.status !== 200)
@@ -300,6 +308,8 @@ function safeSrtText(value: string, cue: Cue): string {
 }
 
 export async function translateSrt(options: TranslateSrtOptions): Promise<number> {
+  const { signal } = options;
+  signal?.throwIfAborted();
   if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65_535) {
     throw new Error('The local server port must be an integer between 1 and 65535.');
   }
@@ -311,7 +321,8 @@ export async function translateSrt(options: TranslateSrtOptions): Promise<number
   await checkOutput(output);
   const source = await readSrt(input);
   const cues = parseSrt(source);
-  await requireLocalServer(options.port);
+  signal?.throwIfAborted();
+  await requireLocalServer(options.port, signal);
 
   const translated: string[] = [];
   for (let start = 0; start < cues.length; start += BATCH_SIZE) {
@@ -327,7 +338,9 @@ export async function translateSrt(options: TranslateSrtOptions): Promise<number
           ...(options.source ? { detectedLanguage: options.source } : {}),
         };
       }),
+      signal,
     ).catch((cause: unknown) => {
+      signal?.throwIfAborted();
       const summary = cause instanceof Error ? cause.message : 'Unexpected translation failure.';
       throw new Error(
         `Could not translate blocks ${start + 1}–${start + batch.length}: ${summary}`,
@@ -356,6 +369,6 @@ export async function translateSrt(options: TranslateSrtOptions): Promise<number
     cursor = cue.end;
   }
   outputParts.push(source.slice(cursor));
-  await writeOutput(output, outputParts.join(''));
+  await writeOutput(output, outputParts.join(''), signal);
   return cues.length;
 }
