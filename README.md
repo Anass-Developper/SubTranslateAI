@@ -144,6 +144,12 @@ The monorepo contains:
 
 The packaged app always selects Ollama and Hy-MT2. Provider abstractions still present in the development server are experimental and are not part of the supported desktop product.
 
+## Translate an SRT file locally (beta)
+
+You can also translate an existing UTF-8 SRT to French or Simplified Chinese and keep its timecodes,
+without loading the browser extension. This source-repository CLI uses the running local engine.
+See the [SRT guide](docs/SRT-EXPORT.md).
+
 ## Contributing
 
 Bug reports, website compatibility fixes, subtitle samples and translation-quality evaluations are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), look at the [`good first issue`](https://github.com/Anass-Developper/SubTranslateAI/labels/good%20first%20issue) label, or open a feature request.

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SubTranslateAI · Démo des sous-titres bilingues</title>
+    <title>Double sous-titrage français–chinois · Démo SubTranslateAI</title>
     <meta
       name="description"
       content="Découvrez les sous-titres français et chinois de SubTranslateAI, sans installation."
@@ -69,6 +69,29 @@
       }
       #zh {
         color: #d7ceff;
+      }
+      #pinyin {
+        color: #e0d9fc;
+        margin: 0 0 8px;
+        font-size: 1rem;
+      }
+      .practice {
+        margin-top: 20px;
+        padding: 14px;
+        border: 1px solid #505679;
+        border-radius: 12px;
+      }
+      .practice p {
+        margin: 8px 0;
+      }
+      #card-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      #card-export {
+        align-self: center;
+        padding: 0.6rem 0.4rem;
       }
       #original {
         font-size: 0.85rem;
@@ -154,6 +177,7 @@
           <div class="scene" id="scene">Scène 1 sur 4 · Exemple préparé</div>
           <p id="fr" lang="fr">Le train part dans cinq minutes.</p>
           <p id="zh" lang="zh-Hans">火车五分钟后发车。</p>
+          <p id="pinyin" lang="zh-Latn-pinyin" hidden></p>
           <p id="original" class="muted" lang="en">The train leaves in five minutes.</p>
         </div>
         <label for="timeline" class="muted">Parcourir la scène</label>
@@ -166,6 +190,20 @@
             <button type="button" data-mode="zh" aria-pressed="false">中文</button>
             <button type="button" data-mode="both" aria-pressed="true">Les deux</button>
           </fieldset>
+        </div>
+        <div class="practice">
+          <strong>Essaie le mode apprentissage</strong>
+          <p class="muted">
+            Lis le chinois, devine le sens, puis révèle le français. Ceci est un essai du concept
+            sur quatre phrases, pas une fonction payante de l’application.
+          </p>
+          <div id="card-controls">
+            <button type="button" id="toggle-pinyin" aria-pressed="false">Pinyin</button>
+            <button type="button" id="quiz" aria-pressed="false">Masquer la réponse</button>
+            <a id="card-export" download="subtranslateai-cartes-anki.tsv" hidden
+              >Exporter les 4 cartes (Anki)</a
+            >
+          </div>
         </div>
       </section>
       <noscript><p>Activez JavaScript pour parcourir les quatre répliques.</p></noscript>
@@ -197,14 +235,21 @@
           'The train leaves in five minutes.',
           'Le train part dans cinq minutes.',
           '火车五分钟后发车。',
+          'Huǒchē wǔ fēnzhōng hòu fāchē.',
         ],
         [
           'Wait. Did you bring the tickets?',
           'Attends. Tu as pris les billets ?',
           '等等，你带车票了吗？',
+          'Děngdeng, nǐ dài chēpiào le ma?',
         ],
-        ['Yes. They’re in my bag.', 'Oui. Ils sont dans mon sac.', '带了，在我包里。'],
-        ['Then let’s run!', 'Alors, on se dépêche !', '那我们快跑吧！'],
+        [
+          'Yes. They’re in my bag.',
+          'Oui. Ils sont dans mon sac.',
+          '带了，在我包里。',
+          'Dài le, zài wǒ bāo lǐ.',
+        ],
+        ['Then let’s run!', 'Alors, on se dépêche !', '那我们快跑吧！', 'Nà wǒmen kuài pǎo ba!'],
       ];
       const timeline = document.querySelector('#timeline');
       const play = document.querySelector('#play');
@@ -212,20 +257,54 @@
       const zh = document.querySelector('#zh');
       const original = document.querySelector('#original');
       const scene = document.querySelector('#scene');
+      const pinyin = document.querySelector('#pinyin');
+      const pinyinToggle = document.querySelector('#toggle-pinyin');
+      const quiz = document.querySelector('#quiz');
+      const cards = document.querySelector('#card-export');
+      const tsv = cues.map(
+        ([, french, chinese, pronunciation]) => chinese + '\t' + french + ' · ' + pronunciation,
+      );
+      cards.href =
+        'data:text/tab-separated-values;charset=utf-8,' +
+        encodeURIComponent('#separator:tab\n' + tsv.join('\n') + '\n');
+      cards.hidden = false;
+      let showPinyin = false;
+      let hideAnswer = false;
+      pinyinToggle.addEventListener('click', () => {
+        showPinyin = !showPinyin;
+        render();
+      });
+      quiz.addEventListener('click', () => {
+        hideAnswer = !hideAnswer;
+        if (hideAnswer) stop();
+        else if (mode === 'zh') {
+          mode = 'both';
+          for (const button of buttons)
+            button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+        }
+        render();
+      });
       let timer = null;
       let position = 0;
       let mode = 'both';
       function render() {
         const index = Math.min(cues.length - 1, Math.floor(position / 4));
-        const [english, french, chinese] = cues[index];
+        const [english, french, chinese, pronunciation] = cues[index];
         timeline.value = position;
         timeline.setAttribute('aria-valuetext', 'Seconde ' + position + ' sur 16');
         scene.textContent = 'Scène ' + (index + 1) + ' sur 4 · Exemple préparé';
         original.textContent = english;
         fr.textContent = french;
         zh.textContent = chinese;
-        fr.hidden = mode === 'zh';
-        zh.hidden = mode === 'fr';
+        fr.hidden = hideAnswer || mode === 'zh';
+        // Quiz mode always displays the Chinese prompt, even if French alone was selected.
+        zh.hidden = !hideAnswer && mode === 'fr';
+        original.hidden = hideAnswer;
+        pinyin.textContent = pronunciation;
+        pinyin.hidden = !showPinyin || zh.hidden;
+        quiz.textContent = hideAnswer ? 'Révéler la réponse' : 'Masquer la réponse';
+        quiz.setAttribute('aria-pressed', String(hideAnswer));
+        pinyinToggle.setAttribute('aria-pressed', String(showPinyin));
       }
       function stop() {
         clearInterval(timer);

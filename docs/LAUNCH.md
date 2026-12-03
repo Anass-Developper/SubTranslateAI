@@ -40,10 +40,9 @@ Always read a community's self-promotion rules. Do not buy stars, trade stars or
 
 ## Test de lancement : français ↔ chinois
 
-**Démo prête à héberger.** Ouvrir `docs/demo/index.html` dans un navigateur. Cette page statique ne
-collecte aucune donnée et montre un dialogue original prétraduit, sans prétendre exécuter Hy-MT2.
-Pour la partager, héberger le fichier HTML sur GitHub Pages ou sur le site du projet, puis ajouter
-son URL au README. Un lien GitHub vers le fichier source n'est pas une démo web hébergée.
+**[Démo publique](https://subtranslateai-demo.wiry-moss-4879.chatgpt.site/).** La page affiche un
+dialogue original prétraduit sans prétendre exécuter Hy-MT2. Le code de la démo n’envoie pas les
+interactions à une API. Une copie hors ligne est disponible dans `docs/demo/index.html`.
 
 **Premier test : 5 personnes.** Recruter des apprenants francophones du mandarin ou des couples
 bilingues, avec des configurations Windows variées. Demander aux testeurs d’essayer d’abord la
@@ -75,3 +74,34 @@ pistes sur une vidéo originale ou librement licenciée.
 > avec une traduction qui tourne sur ton PC. Je cherche cinq personnes qui apprennent le
 > mandarin ou regardent des vidéos en chinois pour me dire où elles bloquent à l’installation.
 > La démo prend 20 secondes et n’installe rien : https://subtranslateai-demo.wiry-moss-4879.chatgpt.site/.
+
+## Après la mise en ligne de la démo
+
+- **Pourquoi ce produit :** apprendre le mandarin à partir de vidéos avec français + chinois
+  simplifié, sans compte ni envoi de sous-titres à une API. Ne pas promettre la transcription
+  d’une vidéo sans piste ni la prise en charge universelle des lecteurs.
+- **Invitation publique :** [ticket bêta](https://github.com/Anass-Developper/SubTranslateAI/issues/41).
+  La démo y renvoie. Elle propose un mini-exercice de traduction et quatre cartes Anki
+  préparées à l’avance, pour tester si ces fonctions méritent d’être intégrées à l’application.
+- **Diffusion externe :** privilégier les ressources d’apprentissage du mandarin. La
+  [Chinese Immersion Library](https://github.com/krmanik/chinese-immersion-library/blob/main/CONTRIBUTING.md)
+  accepte les suggestions d’outils par issue avec affiliation déclarée. Sur
+  [r/languagelearning](https://www.reddit.com/r/languagelearning/comments/1u537kp/announcement_we_are_tightening_the_rules_around/),
+  réserver l’annonce au fil « Share Your Resources » et vérifier les règles au moment de publier.
+  Éviter les échanges de stars, les sollicitations de votes et les messages non ciblés.
+- **Indicateurs :** mesurer séparément clics ou visites vérifiés, téléchargements de chaque
+  installateur, retours de personnes ayant réussi le premier test et réponses sur le prix.
+  Une étoile ou un téléchargement n’est ni une installation ni une vente.
+- **Recette produit :** si la demande est confirmée, essayer un paiement unique plutôt
+  qu’un abonnement au départ. Ne pas promettre les fonctions avant leur livraison et
+  ne pas retirer les fonctions gratuites existantes.
+
+## Architecture : avant une éventuelle migration Rust
+
+Le navigateur exige toujours une extension. Réécrire le panneau ou le serveur ne supprimera
+pas le poids du modèle ni la latence de son exécution. Avant d’introduire Rust, mesurer sur
+Windows le poids de l’installateur, le temps d’accès à la première traduction, la mémoire
+au repos et la latence par sous-titre (à froid et après chargement du modèle). Tester d’abord
+l’installation et un modèle plus léger sans changer la qualité attendue. Si les mesures
+montrent que l’enveloppe Electron reste un coût important, comparer une petite application
+Tauri et l’app actuelle sur le même scénario, avec l’extension et le protocole local inchangés.

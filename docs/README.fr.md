@@ -19,6 +19,12 @@ Le premier sous-titre peut prendre plus de temps, le temps de charger le modèle
 
 YouTube, Netflix, Prime Video, Canal+, Apple TV et Bilibili sont actuellement intégrés. Ces sites peuvent modifier leur lecteur sans préavis. Si une intégration ne fonctionne plus, ouvrez un rapport de bug avec le diagnostic copié depuis l'application.
 
+## Traduction locale de fichiers SRT
+
+La [commande SRT bêta](SRT-EXPORT.md), fournie dans le dépôt source, traduit une piste
+vers le français ou le chinois simplifié sans en modifier les timecodes. Pas besoin d’extension
+de navigateur pour cette commande.
+
 ## Confidentialité
 
 Dans l'application officielle, les sous-titres restent sur l'ordinateur et circulent uniquement entre l'extension, le serveur local et Ollama via `127.0.0.1`. Il n'y a ni télémétrie, ni publicité, ni compte obligatoire.
