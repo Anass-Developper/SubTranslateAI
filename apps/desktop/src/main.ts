@@ -5,7 +5,7 @@ import { cpus, freemem, totalmem, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { DEFAULT_SERVER_SETTINGS, type ServerSettings, type Stats } from '@dual-subtitles/shared';
-import { app, BrowserWindow, clipboard, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, nativeTheme, shell } from 'electron';
 import type { FastifyInstance } from 'fastify';
 
 import { loadConfig } from '../../local-server/src/config.js';
@@ -147,7 +147,7 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 640,
     show: false,
-    backgroundColor: '#07111f',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#181c20' : '#f5f6f7',
     title: 'SubTranslateAI',
     icon: join(currentDirectory, 'icon.png'),
     webPreferences: {

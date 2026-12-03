@@ -57,10 +57,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-browser
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-open-extension]')) {
   button.addEventListener('click', () => void window.subTranslate.openExtensionFolder());
 }
-requiredButton('copy-diagnostics').addEventListener(
-  'click',
-  () => void window.subTranslate.copyDiagnostics(),
-);
+requiredButton('copy-diagnostics').addEventListener('click', () => void copyDiagnostics());
 requiredButton('open-ollama-help').addEventListener(
   'click',
   () => void window.subTranslate.openOllamaDownload(),
@@ -91,6 +88,12 @@ async function refreshStatus(): Promise<void> {
 }
 
 function updateStatus(status: DesktopStatus): void {
+  const readyLabel = translate(locale, 'readyMessage');
+  const currentMessage = message.textContent;
+  const wasPlaceholder =
+    currentMessage === translateStaticText('fr', 'Initialisation…') ||
+    currentMessage === translateStaticText('en', 'Initialisation…') ||
+    currentMessage === readyLabel;
   latestStatus = status;
   requiredElement('app-version').textContent = `v${status.version}`;
   setIndicator(
@@ -115,7 +118,9 @@ function updateStatus(status: DesktopStatus): void {
   renderSetupButton(status);
   if (status.serverError) message.textContent = status.serverError;
   else if (isLocalEngineReady(status) && !status.setupBusy) {
-    message.textContent = translate(locale, 'readyMessage');
+    if (message.textContent !== readyLabel) message.textContent = readyLabel;
+  } else if (wasPlaceholder) {
+    message.textContent = '';
   }
 }
 
@@ -206,10 +211,27 @@ async function saveSettings(event: SubmitEvent): Promise<void> {
 async function clearCache(): Promise<void> {
   if (!window.confirm(translate(locale, 'clearCacheConfirmation'))) return;
   clearCacheButton.disabled = true;
-  const result = await window.subTranslate.clearCache();
-  clearCacheButton.disabled = false;
-  if (!result.ok) message.textContent = result.error ?? translate(locale, 'clearCacheImpossible');
-  await refreshControlPanel();
+  try {
+    const result = await window.subTranslate.clearCache();
+    settingsMessage.textContent = result.ok
+      ? translate(locale, 'cacheClearDone')
+      : (result.error ?? translate(locale, 'clearCacheImpossible'));
+    if (result.ok) await refreshControlPanel();
+  } catch (error) {
+    settingsMessage.textContent = errorMessage(error);
+  } finally {
+    clearCacheButton.disabled = false;
+  }
+}
+
+async function copyDiagnostics(): Promise<void> {
+  const feedback = requiredElement('diagnostic-message');
+  try {
+    await window.subTranslate.copyDiagnostics();
+    feedback.textContent = translate(locale, 'diagnosticsCopied');
+  } catch (error) {
+    feedback.textContent = errorMessage(error);
+  }
 }
 
 async function refreshUpdateStatus(): Promise<void> {
@@ -238,7 +260,10 @@ function selectPage(page: string): void {
     element.hidden = element.dataset.page !== page;
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-page-target]')) {
-    button.dataset.active = String(button.dataset.pageTarget === page);
+    const current = button.dataset.pageTarget === page;
+    button.dataset.active = String(current);
+    if (current) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   }
   document.querySelector<HTMLElement>('[data-page]:not([hidden])')?.focus();
 }

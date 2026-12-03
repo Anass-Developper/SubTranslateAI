@@ -59,7 +59,11 @@ subtitles, not live translation.
 - **Playback controls:** optionally pause during the first translation and resume when it is ready.
 - **Diagnostics and updates:** copy a privacy-conscious diagnostic report and install new app releases from the control panel.
 
-Supported integrations currently include YouTube, Netflix, Prime Video, Canal+, Apple TV and Bilibili. Results depend on the subtitle format exposed by each website.
+The extension has dedicated adapters for YouTube, Netflix, Prime Video, Canal+, Apple TV and
+Bilibili. Automated tests use synthetic examples for all six adapters, not live accounts. On
+another HTTPS site, try **Enable on this site** in the extension and turn on the player's captions.
+The generic fallback can read a compatible HTML5 captions/subtitles track. It cannot transcribe
+audio, read subtitles burned into the video, or extract an unavailable or inaccessible text track.
 
 ### Controls that stay out of the way
 

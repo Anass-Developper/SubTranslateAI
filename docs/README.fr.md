@@ -17,7 +17,12 @@ Le premier sous-titre peut prendre plus de temps, le temps de charger le modèle
 
 ## Sites pris en charge
 
-YouTube, Netflix, Prime Video, Canal+, Apple TV et Bilibili sont actuellement intégrés. Ces sites peuvent modifier leur lecteur sans préavis. Si une intégration ne fonctionne plus, ouvrez un rapport de bug avec le diagnostic copié depuis l'application.
+L’extension a des adaptateurs pour YouTube, Netflix, Prime Video, Canal+, Apple TV et Bilibili.
+Les tests automatiques utilisent des exemples synthétiques de ces six lecteurs, pas des comptes
+en direct. Pour un autre site HTTPS, essayez l’activation pour ce site dans le menu de
+l’extension, puis activez les sous-titres du lecteur. Le mode générique peut lire une piste HTML5
+compatible, mais ne transcrit pas l’audio et ne lit pas les sous-titres incrustés dans l’image.
+Si un lecteur ne fonctionne pas, indiquez le site et le type de piste dans un rapport de bug.
 
 ## Traduction locale de fichiers SRT
 
