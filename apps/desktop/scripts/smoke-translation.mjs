@@ -123,6 +123,40 @@ async function evaluate(expression) {
   return result.result.value;
 }
 
+const setupSummaries = {
+  download: 'The desktop could not download the official Ollama installer.',
+  signature: 'The desktop rejected the official Ollama installer signature.',
+  install: 'The desktop could not complete the Ollama installation.',
+  start: 'The desktop could not start the local Ollama service.',
+  model: 'The desktop could not download its selected translation model.',
+};
+let lastStatus;
+let firstRunDiagnostic = 'stage=unavailable';
+
+async function setupDiagnostic() {
+  const snapshot = lastStatus ?? {};
+  const state = {
+    installed: snapshot.ollamaInstalled === true,
+    reachable: snapshot.ollamaReachable === true,
+    modelInstalled: snapshot.modelInstalled === true,
+    busy: snapshot.setupBusy === true,
+  };
+  let stage;
+  try {
+    // The production app already persists safe summaries. Never print raw messages,
+    // paths, URLs, stdout, environment values, or upstream details from this file.
+    const failure = JSON.parse(
+      await readFile(join(temp, 'profile', 'last-setup-error.json'), 'utf8'),
+    );
+    if (typeof failure.stage === 'string' && Object.hasOwn(setupSummaries, failure.stage)) {
+      stage = failure.stage;
+    }
+  } catch {
+    // A renderer or runner failure can occur before the app persists a stage.
+  }
+  return `stage=${stage ?? 'unavailable'}; ${stage ? setupSummaries[stage] + ' ' : ''}status=${JSON.stringify(state)}`;
+}
+
 try {
   await command('Page.enable');
   await waitFor(
@@ -131,6 +165,7 @@ try {
     'The local installation button was not rendered.',
   );
   const initial = await evaluate('window.subTranslate.getStatus()');
+  lastStatus = initial;
   assert.equal(initial.ollamaInstalled, false, 'The runner already had an Ollama executable.');
   assert.equal(initial.ollamaReachable, false, 'The runner already had a running Ollama server.');
   assert.equal(initial.modelInstalled, false, 'The initial model was not absent.');
@@ -153,10 +188,14 @@ try {
   await waitFor(
     async () => {
       const status = await evaluate('window.subTranslate.getStatus()');
+      lastStatus = status;
       if (status.modelInstalled && !status.setupBusy) return status.ollamaReachable;
       observedBusy ||= status.setupBusy;
       if (!status.setupBusy && (observedBusy || Date.now() > readyAfter)) {
-        throw new Error('Desktop setup stopped before the real local model became ready.');
+        firstRunDiagnostic = await setupDiagnostic();
+        throw new Error(
+          `Desktop setup stopped before the real local model became ready (${firstRunDiagnostic}).`,
+        );
       }
       return false;
     },
@@ -215,6 +254,12 @@ try {
   assert.equal(await readFile(fr, 'utf8'), saved);
   assert.equal(await readFile(source, 'utf8'), sample);
   console.log('Verified: original EN SRT translated to FR and zh, preserving timing and files.');
+} catch (error) {
+  // If the app died or hung, also report a status snapshot, without claiming a success.
+  if (!lastStatus?.modelInstalled && firstRunDiagnostic === 'stage=unavailable') {
+    console.error(`First-run diagnostic: ${await setupDiagnostic()}`);
+  }
+  throw error;
 } finally {
   ws.close();
 }
