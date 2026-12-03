@@ -37,3 +37,41 @@ Always read a community's self-promotion rules. Do not buy stars, trade stars or
 - median translation latency by hardware;
 - confirmed working websites per release;
 - issues resolved and first-time contributors retained.
+
+## Test de lancement : français ↔ chinois
+
+**Démo prête à héberger.** Ouvrir `docs/demo/index.html` dans un navigateur. Cette page statique ne
+collecte aucune donnée et montre un dialogue original prétraduit, sans prétendre exécuter Hy-MT2.
+Pour la partager, héberger le fichier HTML sur GitHub Pages ou sur le site du projet, puis ajouter
+son URL au README. Un lien GitHub vers le fichier source n'est pas une démo web hébergée.
+
+**Premier test : 5 personnes.** Recruter des apprenants francophones du mandarin ou des couples
+bilingues, avec des configurations Windows variées. Demander aux testeurs d’essayer d’abord la
+démo, puis d’installer la version officielle. Noter le temps actif et le temps de téléchargement
+séparément, les blocages et le nombre ayant affiché les deux pistes. Objectif initial : au moins
+4 sur 5 réussissent sans aide en moins de 10 minutes de manipulation, hors téléchargement.
+
+**Prix à tester, pas encore activé.** Garder gratuits le moteur local et ses fonctions existantes.
+Présenter un pack d’apprentissage facultatif à 19 € pour les premiers acheteurs (29 € ensuite,
+en paiement unique) : pinyin, répétition d’une réplique et export Anki. Vérifier quels outils les
+testeurs utilisent vraiment et si au moins deux paieraient 19 € avant de construire le paiement.
+En attendant, tester une installation accompagnée à 29 € pour un rendez-vous de 30 minutes,
+avec disponibilité et périmètre annoncés à l’avance, sans abonnement ni promesse de support
+illimité. Ne pas annoncer les fonctions non livrées comme disponibles.
+
+**Repères de marché.** [Dual Subs](https://chromewebstore.google.com/detail/dual-subs-dual-subtitles/fogcfeanonmpekgiapbanpmgbnbbcnib)
+présente le double sous-titrage comme gratuit. [Twinread](https://twinread.exotools.dev/pricing)
+met surtout en avant des fonctions payantes d’apprentissage et d’export. L'avantage à tester ici
+est le duo français-chinois et le traitement local, pas simplement deux lignes à l’écran.
+
+**Distribution.** Traiter en priorité le [ticket Chrome/Edge #3](https://github.com/Anass-Developper/SubTranslateAI/issues/3)
+et vérifier les options pour signer l’installateur. Ne pas demander aux testeurs de désactiver
+SmartScreen. Tester ensuite l'installation sur un profil Windows neuf et l'affichage des deux
+pistes sur une vidéo originale ou librement licenciée.
+
+**Message de recrutement à adapter** (ne publier que là où c’est autorisé) :
+
+> J’ai créé un outil Windows qui affiche les sous-titres français et chinois en même temps,
+> avec une traduction qui tourne sur ton PC. Je cherche cinq personnes qui apprennent le
+> mandarin ou regardent des vidéos en chinois pour me dire où elles bloquent à l’installation.
+> La démo prend 20 secondes et n’installe rien : https://subtranslateai-demo.wiry-moss-4879.chatgpt.site/.
