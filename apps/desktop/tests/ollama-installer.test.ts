@@ -1,16 +1,17 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import {
   authenticodePowerShellArgs,
+  authenticodePowerShellEnv,
   authenticodeVerificationScript,
   downloadPercent,
   requireValidOllamaSignature,
+  verifyOllamaInstaller,
 } from '../src/ollama-installer.js';
-
-const execFileAsync = promisify(execFile);
 
 describe('downloadPercent', () => {
   it('calcule et borne la progression', () => {
@@ -23,36 +24,37 @@ describe('downloadPercent', () => {
     expect(downloadPercent(10, null)).toBeNull();
     expect(downloadPercent(10, 0)).toBeNull();
   });
-
-  it.runIf(process.platform === 'win32')(
-    'produit une commande PowerShell valide avec un chemin Unicode séparé',
-    async () => {
-      const installerPath = 'C:\\Users\\测试 Profile\\OllamaSetup.exe';
-      const script = [
-        'function Get-AuthenticodeSignature {',
-        '  param([string]$LiteralPath)',
-        "  if ($LiteralPath -ne $env:SUBTRANSLATE_EXPECTED_INSTALLER) { throw 'Unexpected installer path.' }",
-        "  [pscustomobject]@{ Status = 'Valid'; SignerCertificate = [pscustomobject]@{ Subject = 'CN=Ollama Inc.' } }",
-        '}',
-        authenticodeVerificationScript(),
-      ].join('\n');
-      const { stdout } = await execFileAsync('powershell.exe', authenticodePowerShellArgs(script), {
-        windowsHide: true,
-        timeout: 60_000,
-        env: {
-          ...process.env,
-          SUBTRANSLATE_OLLAMA_INSTALLER: installerPath,
-          SUBTRANSLATE_EXPECTED_INSTALLER: installerPath,
-        },
-      });
-      const signature = JSON.parse(stdout.trim()) as { Status?: unknown; Subject?: unknown };
-      expect(signature).toEqual({ Status: 'Valid', Subject: 'CN=Ollama Inc.' });
-    },
-    60_000,
-  );
 });
 
 describe('Ollama signature verification', () => {
+  it('discards inherited module search and installer paths without mutating the parent', () => {
+    const inherited = {
+      PSmOdUlEpAtH: 'other modules',
+      subtranslate_ollama_installer: 'old installer',
+      SystemRoot: 'C:\\Windows',
+    };
+    expect(authenticodePowerShellEnv('own installer', inherited)).toEqual({
+      SUBTRANSLATE_OLLAMA_INSTALLER: 'own installer',
+      SystemRoot: 'C:\\Windows',
+    });
+    expect(inherited.PSmOdUlEpAtH).toBe('other modules');
+  });
+
+  it.runIf(process.platform === 'win32')(
+    'rejects a real unsigned file at a Unicode path using the production verifier',
+    async () => {
+      const folder = await mkdtemp(join(tmpdir(), '测试 Profile '));
+      const source = join(folder, "file 'test'.ps1");
+      try {
+        await writeFile(source, 'Write-Output "This file should never run."\r\n', 'ascii');
+        await expect(verifyOllamaInstaller(source)).rejects.toMatchObject({ reason: 'NotSigned' });
+      } finally {
+        await rm(folder, { recursive: true, force: true });
+      }
+    },
+    60_000,
+  );
+
   it('transports the unchanged multiline command in UTF-16LE', () => {
     const [profile, interactive, arg, encoded] = authenticodePowerShellArgs();
     expect([profile, interactive, arg]).toEqual([

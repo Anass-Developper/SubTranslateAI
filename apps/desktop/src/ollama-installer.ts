@@ -13,10 +13,23 @@ export const OLLAMA_INSTALLER_URL = 'https://ollama.com/download/OllamaSetup.exe
 export function authenticodeVerificationScript(): string {
   return [
     "$ErrorActionPreference = 'Stop'",
+    "$ProgressPreference = 'SilentlyContinue'",
+    '$OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8',
     '$installerPath = $env:SUBTRANSLATE_OLLAMA_INSTALLER',
     "if ([string]::IsNullOrWhiteSpace($installerPath)) { throw 'Installer path is missing.' }",
-    'try { $signature = Get-AuthenticodeSignature -LiteralPath $installerPath }',
-    "catch { [pscustomobject]@{ Status = 'AuthenticodeCommandFailed' } | ConvertTo-Json -Compress; exit }",
+    'try { Import-Module -Name "$PSHOME\\Modules\\Microsoft.PowerShell.Security" }',
+    "catch { [pscustomobject]@{ Status = 'SecurityModuleLoadFailed' } | ConvertTo-Json -Compress; exit }",
+    'try { $signature = Microsoft.PowerShell.Security\\Get-AuthenticodeSignature -LiteralPath $installerPath }',
+    'catch {',
+    "  $reason = 'AuthenticodeCommandFailed'",
+    '  switch ($_.CategoryInfo.Category.ToString()) {',
+    "    'ObjectNotFound' { $reason = 'AuthenticodeObjectNotFound' }",
+    "    'PermissionDenied' { $reason = 'AuthenticodePermissionDenied' }",
+    "    'ResourceUnavailable' { $reason = 'AuthenticodeResourceUnavailable' }",
+    '  }',
+    '  [pscustomobject]@{ Status = $reason } | ConvertTo-Json -Compress',
+    '  exit',
+    '}',
     "$subject = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { '' }",
     '[pscustomobject]@{',
     '  Status = $signature.Status.ToString()',
@@ -32,6 +45,19 @@ export function authenticodePowerShellArgs(script = authenticodeVerificationScri
     '-EncodedCommand',
     Buffer.from(script, 'utf16le').toString('base64'),
   ];
+}
+
+export function authenticodePowerShellEnv(
+  destination: string,
+  inherited: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const env = { ...inherited };
+  for (const key of Object.keys(env)) {
+    const name = key.toLowerCase();
+    if (name === 'psmodulepath' || name === 'subtranslate_ollama_installer') delete env[key];
+  }
+  env.SUBTRANSLATE_OLLAMA_INSTALLER = destination;
+  return env;
 }
 
 export function downloadPercent(receivedBytes: number, totalBytes: number | null): number | null {
@@ -78,6 +104,10 @@ export const INSTALLER_SIGNATURE_FAILURES = [
   'PublisherMismatch',
   'PowerShellProcessFailed',
   'AuthenticodeCommandFailed',
+  'SecurityModuleLoadFailed',
+  'AuthenticodeObjectNotFound',
+  'AuthenticodePermissionDenied',
+  'AuthenticodeResourceUnavailable',
   'InvalidVerificationOutput',
   'VerificationFailed',
 ] as const;
@@ -122,7 +152,7 @@ export async function verifyOllamaInstaller(destination: string): Promise<void> 
     ({ stdout } = await execFileAsync('powershell.exe', authenticodePowerShellArgs(), {
       windowsHide: true,
       timeout: 60_000,
-      env: { ...process.env, SUBTRANSLATE_OLLAMA_INSTALLER: destination },
+      env: authenticodePowerShellEnv(destination),
     }));
   } catch (error) {
     throw new InstallerSignatureError('PowerShellProcessFailed', { cause: error });

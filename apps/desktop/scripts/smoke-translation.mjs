@@ -153,6 +153,10 @@ async function setupDiagnostic() {
     'PublisherMismatch',
     'PowerShellProcessFailed',
     'AuthenticodeCommandFailed',
+    'SecurityModuleLoadFailed',
+    'AuthenticodeObjectNotFound',
+    'AuthenticodePermissionDenied',
+    'AuthenticodeResourceUnavailable',
     'InvalidVerificationOutput',
     'VerificationFailed',
   ]);
