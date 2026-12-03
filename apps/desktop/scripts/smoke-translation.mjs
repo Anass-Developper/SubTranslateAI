@@ -151,6 +151,9 @@ async function setupDiagnostic() {
     'NotSupportedFileFormat',
     'Incompatible',
     'PublisherMismatch',
+    'PowerShellProcessFailed',
+    'AuthenticodeCommandFailed',
+    'InvalidVerificationOutput',
     'VerificationFailed',
   ]);
   try {

@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 import {
+  authenticodePowerShellArgs,
   authenticodeVerificationScript,
   downloadPercent,
   requireValidOllamaSignature,
@@ -35,19 +36,15 @@ describe('downloadPercent', () => {
         '}',
         authenticodeVerificationScript(),
       ].join('\n');
-      const { stdout } = await execFileAsync(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', script],
-        {
-          windowsHide: true,
-          timeout: 60_000,
-          env: {
-            ...process.env,
-            SUBTRANSLATE_OLLAMA_INSTALLER: installerPath,
-            SUBTRANSLATE_EXPECTED_INSTALLER: installerPath,
-          },
+      const { stdout } = await execFileAsync('powershell.exe', authenticodePowerShellArgs(script), {
+        windowsHide: true,
+        timeout: 60_000,
+        env: {
+          ...process.env,
+          SUBTRANSLATE_OLLAMA_INSTALLER: installerPath,
+          SUBTRANSLATE_EXPECTED_INSTALLER: installerPath,
         },
-      );
+      });
       const signature = JSON.parse(stdout.trim()) as { Status?: unknown; Subject?: unknown };
       expect(signature).toEqual({ Status: 'Valid', Subject: 'CN=Ollama Inc.' });
     },
@@ -56,13 +53,25 @@ describe('downloadPercent', () => {
 });
 
 describe('Ollama signature verification', () => {
+  it('transports the unchanged multiline command in UTF-16LE', () => {
+    const [profile, interactive, arg, encoded] = authenticodePowerShellArgs();
+    expect([profile, interactive, arg]).toEqual([
+      '-NoProfile',
+      '-NonInteractive',
+      '-EncodedCommand',
+    ]);
+    expect(Buffer.from(encoded!, 'base64').toString('utf16le')).toBe(
+      authenticodeVerificationScript(),
+    );
+  });
+
   it('accepts a trusted matching certificate', () => {
     expect(() =>
       requireValidOllamaSignature({ Status: 'Valid', Subject: 'CN=Ollama Inc.' }),
     ).not.toThrow();
   });
 
-  it.each(['NotTrusted', 'HashMismatch', 'NotSigned', 'UnknownError'])(
+  it.each(['NotTrusted', 'HashMismatch', 'NotSigned', 'UnknownError', 'AuthenticodeCommandFailed'])(
     'continues to reject an official publisher with signature status %s',
     (status) => {
       expect(() =>

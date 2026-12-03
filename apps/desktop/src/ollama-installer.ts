@@ -15,13 +15,23 @@ export function authenticodeVerificationScript(): string {
     "$ErrorActionPreference = 'Stop'",
     '$installerPath = $env:SUBTRANSLATE_OLLAMA_INSTALLER',
     "if ([string]::IsNullOrWhiteSpace($installerPath)) { throw 'Installer path is missing.' }",
-    '$signature = Get-AuthenticodeSignature -LiteralPath $installerPath',
+    'try { $signature = Get-AuthenticodeSignature -LiteralPath $installerPath }',
+    "catch { [pscustomobject]@{ Status = 'AuthenticodeCommandFailed' } | ConvertTo-Json -Compress; exit }",
     "$subject = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { '' }",
     '[pscustomobject]@{',
     '  Status = $signature.Status.ToString()',
     '  Subject = $subject',
     '} | ConvertTo-Json -Compress',
   ].join('\n');
+}
+
+export function authenticodePowerShellArgs(script = authenticodeVerificationScript()): string[] {
+  return [
+    '-NoProfile',
+    '-NonInteractive',
+    '-EncodedCommand',
+    Buffer.from(script, 'utf16le').toString('base64'),
+  ];
 }
 
 export function downloadPercent(receivedBytes: number, totalBytes: number | null): number | null {
@@ -66,6 +76,9 @@ export const INSTALLER_SIGNATURE_FAILURES = [
   'NotSupportedFileFormat',
   'Incompatible',
   'PublisherMismatch',
+  'PowerShellProcessFailed',
+  'AuthenticodeCommandFailed',
+  'InvalidVerificationOutput',
   'VerificationFailed',
 ] as const;
 export type InstallerSignatureFailure = (typeof INSTALLER_SIGNATURE_FAILURES)[number];
@@ -106,23 +119,19 @@ export function requireValidOllamaSignature(signature: unknown): void {
 export async function verifyOllamaInstaller(destination: string): Promise<void> {
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', authenticodeVerificationScript()],
-      {
-        windowsHide: true,
-        timeout: 60_000,
-        env: { ...process.env, SUBTRANSLATE_OLLAMA_INSTALLER: destination },
-      },
-    ));
+    ({ stdout } = await execFileAsync('powershell.exe', authenticodePowerShellArgs(), {
+      windowsHide: true,
+      timeout: 60_000,
+      env: { ...process.env, SUBTRANSLATE_OLLAMA_INSTALLER: destination },
+    }));
   } catch (error) {
-    throw new InstallerSignatureError('VerificationFailed', { cause: error });
+    throw new InstallerSignatureError('PowerShellProcessFailed', { cause: error });
   }
   let signature: unknown;
   try {
     signature = JSON.parse(stdout.trim());
   } catch (error) {
-    throw new InstallerSignatureError('VerificationFailed', { cause: error });
+    throw new InstallerSignatureError('InvalidVerificationOutput', { cause: error });
   }
   requireValidOllamaSignature(signature);
 }
