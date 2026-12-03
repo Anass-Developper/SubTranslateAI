@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import { link, lstat, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -98,13 +99,15 @@ function parseSrt(source: string): Cue[] {
 }
 
 async function readSrt(path: string): Promise<string> {
-  const info = await stat(path);
-  if (!info.isFile()) throw new Error('The input must be a regular .srt file.');
-  if (info.size > MAX_FILE_BYTES) throw new Error('The .srt file exceeds the 2 MiB limit.');
-
-  const file = await open(path, 'r');
+  // Open once, then validate the exact handle used for reads. On platforms that
+  // support it, O_NONBLOCK also avoids waiting on a named pipe before validation.
+  const file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   try {
-    // Limit the actual bytes read, not only the earlier file size (the file could grow).
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error('The input must be a regular .srt file.');
+    if (info.size > MAX_FILE_BYTES) throw new Error('The .srt file exceeds the 2 MiB limit.');
+
+    // Bound the bytes read even if the opened file grows.
     const buffer = Buffer.alloc(MAX_FILE_BYTES + 1);
     let offset = 0;
     while (offset < buffer.length) {
