@@ -22,7 +22,7 @@ const EnvironmentSchema = z.object({
     }, 'OLLAMA_ENDPOINT doit rester sur http://127.0.0.1 ou http://localhost')
     .default('http://127.0.0.1:11434/api/chat'),
   OLLAMA_MODEL: z.string().trim().min(1).default('hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M'),
-  OLLAMA_MODEL_TYPE: z.enum(['translategemma', 'hy-mt', 'chat-json']).default('hy-mt'),
+  OLLAMA_MODEL_TYPE: z.enum(['translategemma', 'hy-mt', 'hy-mt3', 'chat-json']).default('hy-mt'),
   OLLAMA_CONCURRENCY: integerFromEnvironment(2).pipe(z.number().int().min(1).max(8)),
   PORT: integerFromEnvironment(47_831).pipe(z.number().int().min(1).max(65_535)),
   DATABASE_PATH: z.string().trim().min(1).default('./data/subtitles.db'),
