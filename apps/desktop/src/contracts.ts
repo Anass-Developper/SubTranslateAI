@@ -1,4 +1,5 @@
 import type { InterfaceLanguage, InterfaceLocale } from './i18n.js';
+import type { LocalEngineId } from './local-engine.js';
 
 export interface DesktopStatus {
   serverReady: boolean;
@@ -7,6 +8,8 @@ export interface DesktopStatus {
   ollamaInstalled: boolean;
   modelInstalled: boolean;
   model: string;
+  engineProfile: LocalEngineId;
+  enginePreviewAvailable: boolean;
   extensionPath: string;
   version: string;
   setupBusy: boolean;
@@ -21,6 +24,7 @@ export interface AppPreferences {
   automaticUpdates: boolean;
   launchAtLogin: boolean;
   interfaceLanguage: InterfaceLanguage;
+  localEngine: LocalEngineId;
 }
 
 export interface EditableServerSettings {
@@ -74,6 +78,7 @@ export interface DesktopApi {
   getStatus(): Promise<DesktopStatus>;
   setupEverything(): Promise<InstallResult>;
   installModel(): Promise<InstallResult>;
+  switchLocalEngine(engine: LocalEngineId): Promise<InstallResult>;
   getControlPanel(): Promise<ControlPanelState>;
   saveControlPanel(input: SaveControlSettingsInput): Promise<ControlPanelState>;
   clearCache(): Promise<InstallResult>;

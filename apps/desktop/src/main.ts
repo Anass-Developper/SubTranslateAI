@@ -22,6 +22,12 @@ import type {
 import { redactDiagnosticText } from './diagnostic-redaction.js';
 import { isInterfaceLanguage, resolveInterfaceLocale, translate, type MessageKey } from './i18n.js';
 import {
+  LOCAL_ENGINES,
+  activeLocalEngineId,
+  isLocalEngineId,
+  type LocalEngineId,
+} from './local-engine.js';
+import {
   downloadOllamaInstaller,
   runOllamaInstaller,
   verifyOllamaInstaller,
@@ -31,7 +37,7 @@ import { ollamaModelNames } from './ollama-status.js';
 import { DEFAULT_APP_PREFERENCES, readPreferences, writePreferences } from './preferences.js';
 import { readUpdateUrl, UpdateManager } from './update-manager.js';
 
-const MODEL = 'hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M';
+const enginePreviewAvailable = !app.isPackaged && process.argv.includes('--local-engine-preview');
 const OLLAMA_TAGS_URL = 'http://127.0.0.1:11434/api/tags';
 const OLLAMA_PS_URL = 'http://127.0.0.1:11434/api/ps';
 const OLLAMA_VERSION_URL = 'http://127.0.0.1:11434/api/version';
@@ -66,6 +72,9 @@ let serverErrorKey: ServerErrorKey | null = null;
 let serverTechnicalError: string | null = null;
 let lastSetupError: SetupFailure | null = null;
 let setupBusy = false;
+let engineSwitching = false;
+let preferenceWriteInProgress = false;
+let engineProfile: LocalEngineId = 'standard';
 let quitting = false;
 let preferences: AppPreferences = { ...DEFAULT_APP_PREFERENCES };
 let updateManager: UpdateManager | null = null;
@@ -82,6 +91,7 @@ if (!app.requestSingleInstanceLock()) {
     .then(async () => {
       const storedPreferences = await readPreferences(preferencesPath());
       preferences = { ...storedPreferences, launchAtLogin: false };
+      engineProfile = activeLocalEngineId(preferences.localEngine, app.isPackaged, process.argv);
       if (storedPreferences.launchAtLogin) await writePreferences(preferencesPath(), preferences);
       lastSetupError = await readLastSetupError();
       applyLoginPreference(false);
@@ -105,21 +115,20 @@ if (!app.requestSingleInstanceLock()) {
 app.on('window-all-closed', () => void shutdown());
 
 async function startServer(): Promise<void> {
-  const config = loadConfig({
-    ...process.env,
-    OPENCODE_GO_API_KEY: '',
-    TRANSLATION_PROVIDER: 'ollama',
-    OLLAMA_ENDPOINT: 'http://127.0.0.1:11434/api/chat',
-    OLLAMA_MODEL: MODEL,
-    OLLAMA_MODEL_TYPE: 'hy-mt',
-    OLLAMA_CONCURRENCY: '2',
-    DATABASE_PATH: join(app.getPath('userData'), 'subtitles.db'),
-    LOG_LEVEL: 'warn',
-    PORT: '47831',
-    REQUEST_TIMEOUT_MS: '45000',
-  });
-
   try {
+    const config = loadConfig({
+      ...process.env,
+      OPENCODE_GO_API_KEY: '',
+      TRANSLATION_PROVIDER: 'ollama',
+      OLLAMA_ENDPOINT: 'http://127.0.0.1:11434/api/chat',
+      OLLAMA_MODEL: LOCAL_ENGINES[engineProfile].modelId,
+      OLLAMA_MODEL_TYPE: LOCAL_ENGINES[engineProfile].modelType,
+      OLLAMA_CONCURRENCY: '2',
+      DATABASE_PATH: join(app.getPath('userData'), LOCAL_ENGINES[engineProfile].database),
+      LOG_LEVEL: 'warn',
+      PORT: '47831',
+      REQUEST_TIMEOUT_MS: '45000',
+    });
     server = await buildServer({ config });
     await server.listen({ host: config.host, port: config.port });
     serverReady = true;
@@ -128,7 +137,7 @@ async function startServer(): Promise<void> {
   } catch (error) {
     console.error("[SubTranslateAI] Le serveur local n'a pas pu démarrer.", error);
     serverTechnicalError = error instanceof Error ? (error.stack ?? error.message) : String(error);
-    if (await existingServerIsHealthy()) {
+    if (engineProfile === 'standard' && (await existingServerIsHealthy())) {
       server = null;
       serverReady = true;
       serverErrorKey = 'serverReused';
@@ -185,6 +194,18 @@ function registerIpcHandlers(): void {
   ipcMain.handle('desktop:get-status', async (): Promise<DesktopStatus> => getStatus());
   ipcMain.handle('desktop:setup-everything', async (): Promise<InstallResult> => setupEverything());
   ipcMain.handle('desktop:install-model', async (): Promise<InstallResult> => installModel());
+  ipcMain.handle(
+    'desktop:switch-local-engine',
+    async (event, input: unknown): Promise<InstallResult> => {
+      if (
+        event.sender !== mainWindow?.webContents ||
+        event.senderFrame !== mainWindow?.webContents.mainFrame
+      ) {
+        return { ok: false };
+      }
+      return switchLocalEngine(input);
+    },
+  );
   ipcMain.handle('desktop:get-control-panel', async (): Promise<ControlPanelState> =>
     getControlPanel(),
   );
@@ -228,8 +249,10 @@ async function getStatus(): Promise<DesktopStatus> {
     serverError: serverErrorKey ? translate(activeLocale(), serverErrorKey) : null,
     ollamaReachable: tags !== null,
     ollamaInstalled: ollamaExecutable !== null,
-    modelInstalled: tags?.some((name) => name === MODEL) ?? false,
-    model: MODEL,
+    modelInstalled: tags?.includes(LOCAL_ENGINES[engineProfile].modelId) ?? false,
+    model: LOCAL_ENGINES[engineProfile].modelId,
+    engineProfile,
+    enginePreviewAvailable,
     extensionPath: extensionPath(),
     version: app.getVersion(),
     setupBusy,
@@ -237,7 +260,8 @@ async function getStatus(): Promise<DesktopStatus> {
 }
 
 async function setupEverything(): Promise<InstallResult> {
-  if (setupBusy) return { ok: false, error: translate(activeLocale(), 'setupAlreadyRunning') };
+  if (setupBusy || engineSwitching)
+    return { ok: false, error: translate(activeLocale(), 'setupAlreadyRunning') };
   setupBusy = true;
   let stage: SetupStage = 'download';
   try {
@@ -274,7 +298,9 @@ async function setupEverything(): Promise<InstallResult> {
     await pullModel(executable);
     lastSetupError = null;
     await rm(setupErrorPath(), { force: true }).catch(() => undefined);
-    sendProgressMessage('setupFinished');
+    sendProgressMessage(
+      engineProfile === 'light' ? 'experimentalInstalledMessage' : 'setupFinished',
+    );
     return { ok: true };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -309,7 +335,8 @@ async function setupEverything(): Promise<InstallResult> {
 async function installModel(): Promise<InstallResult> {
   const executable = findOllamaExecutable();
   if (!executable) return setupEverything();
-  if (setupBusy) return { ok: false, error: translate(activeLocale(), 'setupAlreadyRunning') };
+  if (setupBusy || engineSwitching)
+    return { ok: false, error: translate(activeLocale(), 'setupAlreadyRunning') };
   setupBusy = true;
   try {
     await ensureOllamaRunning(true);
@@ -325,24 +352,29 @@ async function installModel(): Promise<InstallResult> {
 }
 
 async function pullModel(executable: string): Promise<void> {
+  const model = LOCAL_ENGINES[engineProfile];
+  const values = {
+    model: model.name,
+    size: new Intl.NumberFormat(activeLocale()).format(model.downloadGb),
+  };
   const tags = await fetchOllamaTags();
-  if (tags?.includes(MODEL)) {
-    sendProgressMessage('modelAlreadyInstalled');
+  if (tags?.includes(model.modelId)) {
+    sendProgressMessage('modelAlreadyInstalled', values);
     return;
   }
-  sendProgressMessage('modelDownloadStart');
+  sendProgressMessage('modelDownloadStart', values);
   await new Promise<void>((resolvePromise, reject) => {
-    const child = spawn(executable, ['pull', MODEL], {
+    const child = spawn(executable, ['pull', model.modelId], {
       windowsHide: true,
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    child.stdout.on('data', () => sendProgressMessage('modelDownloadRunning'));
+    child.stdout.on('data', () => sendProgressMessage('modelDownloadRunning', values));
     child.stderr.on('data', (chunk: Buffer) => {
       const match = chunk.toString('utf8').match(/(\d{1,3})%/u);
       sendProgress(
         match
-          ? translate(activeLocale(), 'modelDownloadProgress', { percent: match[1] })
+          ? translate(activeLocale(), 'modelDownloadProgress', { ...values, percent: match[1] })
           : translate(activeLocale(), 'modelChecking'),
       );
     });
@@ -359,7 +391,10 @@ async function pullModel(executable: string): Promise<void> {
         );
     });
   });
-  sendProgressMessage('modelInstalled');
+  sendProgressMessage(
+    engineProfile === 'light' ? 'modelReadyExperimental' : 'modelInstalled',
+    values,
+  );
 }
 
 async function ensureOllamaRunning(required: boolean): Promise<boolean> {
@@ -372,6 +407,7 @@ async function ensureOllamaRunning(required: boolean): Promise<boolean> {
   sendProgressMessage('ollamaEngineStarting');
   const child = spawn(executable, ['serve'], {
     detached: false,
+    env: { ...process.env, OLLAMA_NO_CLOUD: '1' },
     windowsHide: true,
     shell: false,
     stdio: 'ignore',
@@ -457,13 +493,23 @@ async function getControlPanel(): Promise<ControlPanelState> {
 }
 
 async function saveControlPanel(input: unknown): Promise<ControlPanelState> {
+  if (engineSwitching || preferenceWriteInProgress) {
+    throw new Error(translate(activeLocale(), 'settingsBusy'));
+  }
   const next = validateControlInput(input);
-  preferences = {
+  const updatedPreferences = {
+    ...preferences,
     automaticUpdates: next.automaticUpdates,
     launchAtLogin: false,
     interfaceLanguage: next.interfaceLanguage,
   };
-  await writePreferences(preferencesPath(), preferences);
+  preferenceWriteInProgress = true;
+  try {
+    await writePreferences(preferencesPath(), updatedPreferences);
+    preferences = updatedPreferences;
+  } finally {
+    preferenceWriteInProgress = false;
+  }
   applyLoginPreference(false);
   updateManager?.setEnabled(preferences.automaticUpdates);
   updateManager?.setLocale(activeLocale());
@@ -781,7 +827,9 @@ function updateStatus(): UpdateStatus {
 async function existingServerIsHealthy(): Promise<boolean> {
   try {
     const response = await fetch(`${SERVER_URL}/health`, { signal: AbortSignal.timeout(1_500) });
-    return response.ok;
+    if (!response.ok) return false;
+    const health = (await response.json()) as { provider?: unknown; model?: unknown } | null;
+    return health?.provider === 'ollama' && health?.model === LOCAL_ENGINES[engineProfile].modelId;
   } catch {
     return false;
   }
@@ -791,13 +839,37 @@ function delay(milliseconds: number): Promise<void> {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, milliseconds));
 }
 
-async function shutdown(): Promise<void> {
+async function switchLocalEngine(input: unknown): Promise<InstallResult> {
+  const language = activeLocale();
+  if (!enginePreviewAvailable || !isLocalEngineId(input)) {
+    return { ok: false, error: translate(language, 'invalidEngine') };
+  }
+  if (setupBusy || engineSwitching || preferenceWriteInProgress || quitting) {
+    return { ok: false, error: translate(language, 'setupAlreadyRunning') };
+  }
+  if (input === engineProfile) return { ok: true };
+  engineSwitching = true;
+  try {
+    await writePreferences(preferencesPath(), { ...preferences, localEngine: input });
+    preferences = { ...preferences, localEngine: input };
+    // Finish delivering this IPC response before closing the renderer.
+    setTimeout(() => void shutdown(true), 100);
+    return { ok: true };
+  } catch {
+    engineSwitching = false;
+    return { ok: false, error: translate(language, 'engineSwitchFailed') };
+  }
+}
+
+async function shutdown(relaunch = false): Promise<void> {
   if (quitting) return;
   quitting = true;
   if (server) await server.close().catch(() => undefined);
   await disableOllamaLaunchAtLogin();
   if (ollamaServerProcess && !ollamaServerProcess.killed) ollamaServerProcess.kill();
-  await stopOllamaProcesses(findOllamaExecutable(), MODEL);
+  if (!relaunch)
+    await stopOllamaProcesses(findOllamaExecutable(), LOCAL_ENGINES[engineProfile].modelId);
   ollamaServerProcess = null;
+  if (relaunch) app.relaunch();
   app.quit();
 }

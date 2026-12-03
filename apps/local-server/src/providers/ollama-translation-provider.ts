@@ -31,7 +31,22 @@ const OllamaChatResponseSchema = z
   })
   .passthrough();
 
-export type OllamaModelType = 'translategemma' | 'hy-mt' | 'chat-json';
+const OllamaGenerateResponseSchema = z.object({
+  response: z.string(),
+  done_reason: z.string().optional(),
+});
+
+export type OllamaModelType = 'translategemma' | 'hy-mt' | 'hy-mt3' | 'chat-json';
+export const HY_MT3_LIGHT_MODEL = 'hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M';
+const HY_MT3_STOP_TOKENS = ['<｜hy_place▁holder▁no▁2｜>', '<｜hy_place▁holder▁no▁8｜>'];
+
+// Tencent's official tokenizer format. Some Ollama imports of this GGUF ship a
+// converted template that drops the user prompt. Send the actual prompt in raw
+// mode for this exact model; don't apply these delimiters to any other engine.
+function hyMt3RawPrompt(prompt: string): string {
+  const subtitleSafePrompt = prompt.replaceAll('<｜hy_', '‹｜hy_');
+  return `<｜hy_begin▁of▁sentence｜><｜hy_User｜>${subtitleSafePrompt}<｜hy_Assistant｜>`;
+}
 
 export interface OllamaTranslationProviderOptions {
   readonly endpoint?: string;
@@ -73,6 +88,9 @@ export class OllamaTranslationProvider implements TranslationProvider {
     this.#endpoint = options.endpoint ?? DEFAULT_ENDPOINT;
     this.#model = options.model ?? DEFAULT_MODEL;
     this.#modelType = options.modelType ?? 'hy-mt';
+    if (this.#modelType === 'hy-mt3' && this.#model !== HY_MT3_LIGHT_MODEL) {
+      throw new Error('The Hy-MT3 raw profile requires the official Tencent Hy-MT3 1.8B Q4 model.');
+    }
     this.#concurrency = Math.max(1, Math.min(8, options.concurrency ?? 2));
     this.#fetch = options.fetchFunction ?? fetch;
     this.#sleep = options.sleep ?? defaultSleep;
@@ -192,9 +210,11 @@ export class OllamaTranslationProvider implements TranslationProvider {
           ? `Keep these acronyms or codes unchanged when they have no standard target-language equivalent; otherwise use the established equivalent. In every case, translate every other part of the sentence: ${protectedTerms.join(', ')}.\n\n`
           : '';
       const prompt =
-        this.#modelType === 'hy-mt'
-          ? `${context}${strictNotice}${protectedTermsNotice}Translate the following current film subtitle from ${sourceName} into ${targetName}. Translate the complete sentence; never return the source sentence unchanged. Preserve its meaning, tone, register and negation, but keep it natural and concise. Note that you must ONLY output the translated result without quotes or any additional explanation:\n${input.text}`
-          : `You are a professional ${sourceName} (${sourceLanguage}) to ${targetName} (${targetLanguage}) translator. Your goal is to accurately convey the meaning and nuances of the original ${sourceName} text while adhering to ${targetName} grammar, vocabulary and cultural sensitivities. Keep the result natural and concise enough for a film subtitle. Preserve tone, register, humor and established proper names. Do not censor it.\n\nProduce only the ${targetName} translation, without quotes, labels, explanations or commentary. Never leave untranslated source-language words unless they are proper names.\n\n${context}${strictNotice}${protectedTermsNotice}Please translate the following ${sourceName} text into ${targetName}:\n${input.text}`;
+        this.#modelType === 'hy-mt3'
+          ? `${context}${strictNotice}${protectedTermsNotice}Translate the following text into ${targetLanguage === 'zh-Hans' ? 'Simplified Chinese' : 'French'}. Note that you should only output the translated result without any additional explanation:\n${input.text}`
+          : this.#modelType === 'hy-mt'
+            ? `${context}${strictNotice}${protectedTermsNotice}Translate the following current film subtitle from ${sourceName} into ${targetName}. Translate the complete sentence; never return the source sentence unchanged. Preserve its meaning, tone, register and negation, but keep it natural and concise. Note that you must ONLY output the translated result without quotes or any additional explanation:\n${input.text}`
+            : `You are a professional ${sourceName} (${sourceLanguage}) to ${targetName} (${targetLanguage}) translator. Your goal is to accurately convey the meaning and nuances of the original ${sourceName} text while adhering to ${targetName} grammar, vocabulary and cultural sensitivities. Keep the result natural and concise enough for a film subtitle. Preserve tone, register, humor and established proper names. Do not censor it.\n\nProduce only the ${targetName} translation, without quotes, labels, explanations or commentary. Never leave untranslated source-language words unless they are proper names.\n\n${context}${strictNotice}${protectedTermsNotice}Please translate the following ${sourceName} text into ${targetName}:\n${input.text}`;
       const content = await this.#request([{ role: 'user', content: prompt }], false, options);
       return cleanPlainTranslation(content, targetLanguage, input.text);
     });
@@ -236,7 +256,9 @@ export class OllamaTranslationProvider implements TranslationProvider {
     }, options.timeoutMs);
 
     try {
-      const response = await this.#fetch(this.#endpoint, {
+      const raw = this.#modelType === 'hy-mt3';
+      const endpoint = raw ? new URL('/api/generate', this.#endpoint).toString() : this.#endpoint;
+      const response = await this.#fetch(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -246,17 +268,20 @@ export class OllamaTranslationProvider implements TranslationProvider {
           keep_alive: '30m',
           ...(json ? { format: 'json' } : {}),
           options:
-            this.#modelType === 'hy-mt'
+            this.#modelType === 'hy-mt' || raw
               ? {
                   temperature: 0.7,
                   top_p: 0.6,
                   top_k: 20,
                   repeat_penalty: 1.05,
                   seed: 42,
-                  num_predict: 512,
+                  num_predict: raw ? 256 : 512,
+                  ...(raw ? { stop: HY_MT3_STOP_TOKENS } : {}),
                 }
               : { temperature: 0, num_predict: json ? 8_000 : 512 },
-          messages,
+          ...(raw
+            ? { raw: true, prompt: hyMt3RawPrompt(messages[0]?.content ?? '') }
+            : { messages }),
         }),
         signal: controller.signal,
       });
@@ -273,14 +298,25 @@ export class OllamaTranslationProvider implements TranslationProvider {
           error,
         );
       }
-      const parsed = OllamaChatResponseSchema.safeParse(payload);
-      if (!parsed.success || !parsed.data.message.content.trim()) {
+      const rawResponse = raw ? OllamaGenerateResponseSchema.safeParse(payload) : undefined;
+      const chatResponse = raw ? undefined : OllamaChatResponseSchema.safeParse(payload);
+      const content = rawResponse?.success
+        ? rawResponse.data.response
+        : chatResponse?.success
+          ? chatResponse.data.message.content
+          : undefined;
+      const doneReason = rawResponse?.success
+        ? rawResponse.data.done_reason
+        : chatResponse?.success
+          ? chatResponse.data.done_reason
+          : undefined;
+      if (!content?.trim()) {
         throw new InvalidProviderResponseError('Ollama a renvoyé une réponse vide ou invalide.');
       }
-      if (parsed.data.done_reason === 'length') {
+      if (doneReason === 'length') {
         throw new InvalidProviderResponseError('La réponse Ollama a été tronquée.');
       }
-      return parsed.data.message.content;
+      return content;
     } catch (error) {
       if (controller.signal.aborted) {
         if (options.signal?.aborted && !timedOut) throw abortedError(error);

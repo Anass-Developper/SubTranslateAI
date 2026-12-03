@@ -7,6 +7,7 @@ import {
   type InterfaceLanguage,
   type InterfaceLocale,
 } from './i18n.js';
+import { LOCAL_ENGINES, isLocalEngineId, type LocalEngineId } from './local-engine.js';
 
 const message = requiredElement('global-message');
 const setupButton = requiredButton('setup-everything');
@@ -18,15 +19,22 @@ const saveSettingsButton = requiredButton('save-settings');
 const clearCacheButton = requiredButton('clear-cache');
 const interfaceLanguageSelect = requiredSelect('interface-language');
 const settingsForm = requiredForm('settings-form');
+const engineProfileSelect = requiredSelect('engine-profile');
+const applyEngineButton = requiredButton('apply-engine-profile');
+const engineMessage = requiredElement('engine-profile-message');
 const settingsMessage = requiredElement('settings-message');
 let settingsDirty = false;
 let setupRequested = false;
+let engineSwitchRequested = false;
+let activeEngine: LocalEngineId | null = null;
 let languagePreference: InterfaceLanguage = 'auto';
 let systemLocale: InterfaceLocale = resolveInterfaceLocale('auto', navigator.languages);
 let locale: InterfaceLocale = resolveInterfaceLocale(languagePreference, systemLocale);
 let latestStatus: DesktopStatus | null = null;
 let latestUpdateStatus: UpdateStatus | null = null;
 
+engineProfileSelect.addEventListener('change', () => renderEngineChoice(latestStatus));
+applyEngineButton.addEventListener('click', () => void applyEngineProfile());
 setupButton.addEventListener('click', () => void setupEverything());
 extensionButton.addEventListener('click', () => void window.subTranslate.openExtensionFolder());
 refreshButton.addEventListener('click', () => void refreshAll());
@@ -88,13 +96,17 @@ async function refreshStatus(): Promise<void> {
 }
 
 function updateStatus(status: DesktopStatus): void {
-  const readyLabel = translate(locale, 'readyMessage');
+  const readyLabel = translate(
+    locale,
+    status.engineProfile === 'light' ? 'experimentalInstalledMessage' : 'readyMessage',
+  );
   const currentMessage = message.textContent;
   const wasPlaceholder =
     currentMessage === translateStaticText('fr', 'Initialisation…') ||
     currentMessage === translateStaticText('en', 'Initialisation…') ||
     currentMessage === readyLabel;
   latestStatus = status;
+  renderEngineChoice(status);
   requiredElement('app-version').textContent = `v${status.version}`;
   setIndicator(
     'server-state',
@@ -113,7 +125,15 @@ function updateStatus(status: DesktopStatus): void {
   setIndicator(
     'model-state',
     status.modelInstalled,
-    translate(locale, status.modelInstalled ? 'modelReady' : 'modelMissing'),
+    translate(
+      locale,
+      status.modelInstalled
+        ? status.engineProfile === 'light'
+          ? 'modelReadyExperimental'
+          : 'modelReady'
+        : 'modelMissing',
+      engineValues(status),
+    ),
   );
   renderSetupButton(status);
   if (status.serverError) message.textContent = status.serverError;
@@ -130,10 +150,13 @@ function isLocalEngineReady(status: DesktopStatus | null): boolean {
 
 function renderSetupButton(status: DesktopStatus | null): void {
   const ready = isLocalEngineReady(status);
-  const busy = Boolean(status?.setupBusy || setupRequested);
+  const busy = Boolean(status?.setupBusy || setupRequested || engineSwitchRequested);
   setupButton.disabled = ready || busy;
   setupButton.textContent = ready
-    ? translate(locale, 'setupComplete')
+    ? translate(
+        locale,
+        status?.engineProfile === 'light' ? 'setupCompleteExperimental' : 'setupComplete',
+      )
     : busy
       ? translate(locale, 'setupRunning')
       : translate(locale, 'setupAction');
@@ -141,9 +164,12 @@ function renderSetupButton(status: DesktopStatus | null): void {
 }
 
 async function setupEverything(): Promise<void> {
-  const accepted = window.confirm(translate(locale, 'setupConfirmation'));
+  const accepted = window.confirm(
+    translate(locale, 'setupConfirmation', engineValues(latestStatus)),
+  );
   if (!accepted) return;
   setupRequested = true;
+  renderEngineChoice(latestStatus);
   renderSetupButton(latestStatus);
   message.textContent = translate(locale, 'setupPreparing');
   try {
@@ -153,8 +179,71 @@ async function setupEverything(): Promise<void> {
     message.textContent = errorMessage(error);
   } finally {
     setupRequested = false;
+    renderEngineChoice(latestStatus);
     renderSetupButton(latestStatus ? { ...latestStatus, setupBusy: false } : null);
     await refreshAll();
+  }
+}
+
+function engineValues(status: DesktopStatus | null) {
+  const profile = LOCAL_ENGINES[status?.engineProfile ?? 'standard'];
+  const numbers = new Intl.NumberFormat(locale);
+  return {
+    model: profile.name,
+    size: numbers.format(profile.downloadGb),
+    disk: numbers.format(profile.freeDiskGb),
+  };
+}
+
+function renderEngineChoice(status: DesktopStatus | null): void {
+  requiredElement('engine-storage-note').textContent = translate(
+    locale,
+    'setupStorage',
+    engineValues(status),
+  );
+  const engine = status?.engineProfile ?? 'standard';
+  if (activeEngine !== engine) {
+    engineProfileSelect.value = engine;
+    activeEngine = engine;
+  }
+  requiredElement('engine-choice').hidden = !status?.enginePreviewAvailable;
+  const busy = Boolean(status?.setupBusy || setupRequested || engineSwitchRequested);
+  engineProfileSelect.disabled = busy;
+  applyEngineButton.disabled = busy || engineProfileSelect.value === engine;
+}
+
+async function applyEngineProfile(): Promise<void> {
+  const target = engineProfileSelect.value;
+  if (
+    !latestStatus?.enginePreviewAvailable ||
+    !isLocalEngineId(target) ||
+    target === activeEngine
+  ) {
+    return;
+  }
+  if (
+    !window.confirm(translate(locale, 'confirmEngineSwitch', { model: LOCAL_ENGINES[target].name }))
+  ) {
+    return;
+  }
+  engineSwitchRequested = true;
+  renderEngineChoice(latestStatus);
+  renderSetupButton(latestStatus);
+  let restarting = false;
+  try {
+    const result = await window.subTranslate.switchLocalEngine(target);
+    restarting = result.ok;
+    engineMessage.textContent = restarting
+      ? translate(locale, 'engineRestarting')
+      : (result.error ?? translate(locale, 'engineSwitchFailed'));
+  } catch {
+    engineMessage.textContent = translate(locale, 'engineSwitchFailed');
+  } finally {
+    if (!restarting) {
+      engineSwitchRequested = false;
+      renderEngineChoice(latestStatus);
+      renderSetupButton(latestStatus);
+    }
   }
 }
 

@@ -506,10 +506,26 @@
           <div class="grid">
             <section class="card" aria-label="État du logiciel">
               <h3>1. Prépare le moteur local</h3>
-              <p class="setup-note">
+              <p class="setup-note" id="engine-storage-note">
                 Prévois environ 8 Go d’espace libre. Le modèle seul fait environ 4,6 Go. Une
                 connexion Internet est nécessaire pour l’installation initiale.
               </p>
+              <div id="engine-choice" class="field" hidden>
+                <label for="engine-profile">Moteur de traduction</label>
+                <select id="engine-profile" aria-describedby="engine-experimental-note">
+                  <option value="standard">Standard · Hy-MT2 7B</option>
+                  <option value="light">Léger · Hy-MT3 1,8B (expérimental)</option>
+                </select>
+                <p class="setup-note" id="engine-experimental-note">
+                  Le mode léger est expérimental : la traduction peut être incorrecte ou
+                  indisponible. Reviens en mode standard si besoin. Aucun texte n’est envoyé dans le
+                  cloud.
+                </p>
+                <button class="button secondary" id="apply-engine-profile" type="button" disabled>
+                  Appliquer et redémarrer
+                </button>
+                <p id="engine-profile-message" class="form-message" aria-live="polite"></p>
+              </div>
               <div class="states">
                 <div class="state" id="server-state" data-ready="false">
                   <span>Vérification du serveur…</span>
