@@ -58,6 +58,51 @@ export async function downloadOllamaInstaller(
   }
 }
 
+export const INSTALLER_SIGNATURE_FAILURES = [
+  'NotSigned',
+  'HashMismatch',
+  'NotTrusted',
+  'UnknownError',
+  'NotSupportedFileFormat',
+  'Incompatible',
+  'PublisherMismatch',
+  'VerificationFailed',
+] as const;
+export type InstallerSignatureFailure = (typeof INSTALLER_SIGNATURE_FAILURES)[number];
+
+export function isInstallerSignatureFailure(value: unknown): value is InstallerSignatureFailure {
+  return (
+    typeof value === 'string' && (INSTALLER_SIGNATURE_FAILURES as readonly string[]).includes(value)
+  );
+}
+
+export class InstallerSignatureError extends Error {
+  constructor(
+    public readonly reason: InstallerSignatureFailure,
+    options?: ErrorOptions,
+  ) {
+    super(`La vérification de la signature d’Ollama a échoué (${reason}).`, options);
+  }
+}
+
+export function requireValidOllamaSignature(signature: unknown): void {
+  if (typeof signature !== 'object' || signature === null || !('Status' in signature)) {
+    throw new InstallerSignatureError('VerificationFailed');
+  }
+  if (signature.Status !== 'Valid') {
+    throw new InstallerSignatureError(
+      isInstallerSignatureFailure(signature.Status) ? signature.Status : 'VerificationFailed',
+    );
+  }
+  if (
+    !('Subject' in signature) ||
+    typeof signature.Subject !== 'string' ||
+    !signature.Subject.includes('Ollama Inc.')
+  ) {
+    throw new InstallerSignatureError('PublisherMismatch');
+  }
+}
+
 export async function verifyOllamaInstaller(destination: string): Promise<void> {
   let stdout: string;
   try {
@@ -71,25 +116,15 @@ export async function verifyOllamaInstaller(destination: string): Promise<void> 
       },
     ));
   } catch (error) {
-    const details =
-      typeof error === 'object' && error !== null && 'stderr' in error
-        ? String(error.stderr).trim()
-        : error instanceof Error
-          ? error.message
-          : String(error);
-    throw new Error(
-      `La vérification PowerShell de l’installateur Ollama a échoué${details ? ` : ${details}` : '.'}`,
-      { cause: error },
-    );
+    throw new InstallerSignatureError('VerificationFailed', { cause: error });
   }
-  const signature = JSON.parse(stdout.trim()) as { Status?: unknown; Subject?: unknown };
-  if (
-    signature.Status !== 'Valid' ||
-    typeof signature.Subject !== 'string' ||
-    !signature.Subject.includes('Ollama Inc.')
-  ) {
-    throw new Error('La signature numérique de l’installateur Ollama est invalide.');
+  let signature: unknown;
+  try {
+    signature = JSON.parse(stdout.trim());
+  } catch (error) {
+    throw new InstallerSignatureError('VerificationFailed', { cause: error });
   }
+  requireValidOllamaSignature(signature);
 }
 
 export async function runOllamaInstaller(destination: string): Promise<void> {

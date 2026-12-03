@@ -74,6 +74,9 @@ const messages = {
     diagnosticsCopied: 'Diagnostic copié dans le presse-papiers.',
     setupDownloadFailed: 'Le téléchargement d’Ollama a échoué.',
     setupSignatureFailed: 'La vérification de la signature d’Ollama a échoué.',
+    ollamaRecovery:
+      'L’installation automatique s’est arrêtée. Installe Ollama depuis son site officiel, puis reviens ici et clique sur « Installer le moteur local » pour télécharger le modèle. Ne contourne pas une alerte de sécurité Windows.',
+    openOfficialOllama: 'Ouvrir le site officiel d’Ollama',
     setupInstallFailed: 'L’installation d’Ollama a échoué.',
     setupStartFailed: 'Le démarrage d’Ollama a échoué.',
     setupModelFailed: 'L’installation du modèle Hy-MT2 a échoué.',
@@ -148,6 +151,9 @@ const messages = {
     diagnosticsCopied: 'Diagnostics copied to the clipboard.',
     setupDownloadFailed: 'Ollama could not be downloaded.',
     setupSignatureFailed: 'Ollama’s signature verification failed.',
+    ollamaRecovery:
+      'Automatic setup stopped. Install Ollama from its official website, then come back and select “Install local engine” to download the model. Do not bypass a Windows security warning.',
+    openOfficialOllama: 'Open the official Ollama website',
     setupInstallFailed: 'Ollama could not be installed.',
     setupStartFailed: 'Ollama could not be started.',
     setupModelFailed: 'The Hy-MT2 model could not be installed.',

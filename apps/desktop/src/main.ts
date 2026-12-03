@@ -23,6 +23,8 @@ import { redactDiagnosticText } from './diagnostic-redaction.js';
 import { isInterfaceLanguage, resolveInterfaceLocale, translate, type MessageKey } from './i18n.js';
 import {
   downloadOllamaInstaller,
+  InstallerSignatureError,
+  type InstallerSignatureFailure,
   runOllamaInstaller,
   verifyOllamaInstaller,
 } from './ollama-installer.js';
@@ -57,6 +59,7 @@ interface SetupFailure {
   stage: SetupStage;
   message: string;
   technicalDetails: string;
+  signatureReason?: InstallerSignatureFailure;
 }
 
 let mainWindow: BrowserWindow | null = null;
@@ -233,6 +236,9 @@ async function getStatus(): Promise<DesktopStatus> {
     extensionPath: extensionPath(),
     version: app.getVersion(),
     setupBusy,
+    ...(!ollamaExecutable && lastSetupError?.stage === 'signature'
+      ? { setupRecovery: 'ollama-manual' as const }
+      : {}),
   };
 }
 
@@ -284,6 +290,7 @@ async function setupEverything(): Promise<InstallResult> {
       stage,
       message: message.slice(0, 300),
       technicalDetails: readableDiagnosticError(error),
+      ...(error instanceof InstallerSignatureError ? { signatureReason: error.reason } : {}),
     };
     // Persist only a fixed summary. Network and process errors can contain local paths,
     // URLs or upstream text; their bounded details remain in memory until the app exits.
@@ -292,6 +299,9 @@ async function setupEverything(): Promise<InstallResult> {
       stage,
       message: setupFailureSummary(stage),
       technicalDetails: translate(activeLocale(), 'technicalDetailsNotStored'),
+      ...(lastSetupError.signatureReason
+        ? { signatureReason: lastSetupError.signatureReason }
+        : {}),
     };
     await writeFile(
       setupErrorPath(),

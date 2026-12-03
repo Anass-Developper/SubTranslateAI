@@ -3,7 +3,11 @@ import { promisify } from 'node:util';
 
 import { describe, expect, it } from 'vitest';
 
-import { authenticodeVerificationScript, downloadPercent } from '../src/ollama-installer.js';
+import {
+  authenticodeVerificationScript,
+  downloadPercent,
+  requireValidOllamaSignature,
+} from '../src/ollama-installer.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -49,4 +53,27 @@ describe('downloadPercent', () => {
     },
     60_000,
   );
+});
+
+describe('Ollama signature verification', () => {
+  it('accepts a trusted matching certificate', () => {
+    expect(() =>
+      requireValidOllamaSignature({ Status: 'Valid', Subject: 'CN=Ollama Inc.' }),
+    ).not.toThrow();
+  });
+
+  it.each(['NotTrusted', 'HashMismatch', 'NotSigned', 'UnknownError'])(
+    'continues to reject an official publisher with signature status %s',
+    (status) => {
+      expect(() =>
+        requireValidOllamaSignature({ Status: status, Subject: 'CN=Ollama Inc.' }),
+      ).toThrow(status);
+    },
+  );
+
+  it('reports a distinct error for a valid but unrelated certificate', () => {
+    expect(() =>
+      requireValidOllamaSignature({ Status: 'Valid', Subject: 'CN=Unrelated Vendor' }),
+    ).toThrow('PublisherMismatch');
+  });
 });

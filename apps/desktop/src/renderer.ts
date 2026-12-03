@@ -58,6 +58,10 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-open-ex
   button.addEventListener('click', () => void window.subTranslate.openExtensionFolder());
 }
 requiredButton('copy-diagnostics').addEventListener('click', () => void copyDiagnostics());
+requiredButton('open-ollama-recovery').addEventListener(
+  'click',
+  () => void window.subTranslate.openOllamaDownload(),
+);
 requiredButton('open-ollama-help').addEventListener(
   'click',
   () => void window.subTranslate.openOllamaDownload(),
@@ -116,6 +120,10 @@ function updateStatus(status: DesktopStatus): void {
     translate(locale, status.modelInstalled ? 'modelReady' : 'modelMissing'),
   );
   renderSetupButton(status);
+  requiredElement('ollama-manual-recovery').hidden =
+    status.setupRecovery !== 'ollama-manual' || status.setupBusy;
+  requiredElement('ollama-recovery-text').textContent = translate(locale, 'ollamaRecovery');
+  requiredButton('open-ollama-recovery').textContent = translate(locale, 'openOfficialOllama');
   if (status.serverError) message.textContent = status.serverError;
   else if (isLocalEngineReady(status) && !status.setupBusy) {
     if (message.textContent !== readyLabel) message.textContent = readyLabel;

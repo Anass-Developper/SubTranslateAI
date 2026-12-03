@@ -10,6 +10,7 @@ export interface DesktopStatus {
   extensionPath: string;
   version: string;
   setupBusy: boolean;
+  setupRecovery?: 'ollama-manual';
 }
 
 export interface InstallResult {

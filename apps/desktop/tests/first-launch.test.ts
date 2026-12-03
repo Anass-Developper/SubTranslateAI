@@ -150,3 +150,22 @@ describe('desktop first launch', () => {
     expect(button.disabled).toBe(false);
   });
 });
+
+describe('Ollama signature recovery', () => {
+  it('links to official manual installation after automatic verification fails', async () => {
+    const openOllamaDownload = vi.fn(async () => {});
+    await startDesktop({
+      getStatus: vi.fn(async () => ({ ...inactiveStatus, setupRecovery: 'ollama-manual' })),
+      openOllamaDownload,
+    });
+    expect(el('#ollama-manual-recovery').hidden).toBe(false);
+    expect(el('#ollama-recovery-text').textContent).toContain('Do not bypass');
+    el<HTMLButtonElement>('#open-ollama-recovery').click();
+    expect(openOllamaDownload).toHaveBeenCalledOnce();
+  });
+
+  it('keeps recovery out of the normal first-run UI', async () => {
+    await startDesktop();
+    expect(el('#ollama-manual-recovery').hidden).toBe(true);
+  });
+});

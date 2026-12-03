@@ -142,6 +142,17 @@ async function setupDiagnostic() {
     busy: snapshot.setupBusy === true,
   };
   let stage;
+  let signatureReason;
+  const knownSignatureReasons = new Set([
+    'NotSigned',
+    'HashMismatch',
+    'NotTrusted',
+    'UnknownError',
+    'NotSupportedFileFormat',
+    'Incompatible',
+    'PublisherMismatch',
+    'VerificationFailed',
+  ]);
   try {
     // The production app already persists safe summaries. Never print raw messages,
     // paths, URLs, stdout, environment values, or upstream details from this file.
@@ -150,11 +161,14 @@ async function setupDiagnostic() {
     );
     if (typeof failure.stage === 'string' && Object.hasOwn(setupSummaries, failure.stage)) {
       stage = failure.stage;
+      if (stage === 'signature' && knownSignatureReasons.has(failure.signatureReason)) {
+        signatureReason = failure.signatureReason;
+      }
     }
   } catch {
     // A renderer or runner failure can occur before the app persists a stage.
   }
-  return `stage=${stage ?? 'unavailable'}; ${stage ? setupSummaries[stage] + ' ' : ''}status=${JSON.stringify(state)}`;
+  return `stage=${stage ?? 'unavailable'}; ${stage ? setupSummaries[stage] + ' ' : ''}signature=${signatureReason ?? 'unavailable'}; status=${JSON.stringify(state)}`;
 }
 
 try {
