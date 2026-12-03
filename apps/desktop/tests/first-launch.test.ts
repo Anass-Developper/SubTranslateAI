@@ -77,13 +77,46 @@ async function startDesktop(overrides: Partial<DesktopApi> = {}) {
 describe('desktop first launch', () => {
   it('explains download size and first playback, and opens the selected browser step', async () => {
     const api = await startDesktop();
-    expect(el('h2').textContent).toBe('Set up your subtitles in two steps');
+    expect(el('h2').textContent).toBe('Set up subtitles');
     expect(el('.setup-note').textContent).toMatch(/8 GB.*4\.6 GB/s);
     expect(el('.first-video').textContent).toContain('YouTube');
     expect(el('#setup-everything').textContent).toBe('Install the local engine');
     el('[data-browser="edge"]').click();
     expect(api.openExtensionsPage).toHaveBeenCalledWith('edge');
     expect(api.setupEverything).not.toHaveBeenCalled();
+  });
+
+  it('sets the current navigation page and focuses it', async () => {
+    await startDesktop();
+    el('[data-page-target="settings"]').click();
+    expect(el('[data-page-target="settings"]').getAttribute('aria-current')).toBe('page');
+    expect(el('[data-page-target="home"]').hasAttribute('aria-current')).toBe(false);
+    expect(document.activeElement).toBe(el('[data-page="settings"]'));
+  });
+
+  it('shows cache failures next to the button and re-enables it', async () => {
+    vi.spyOn(globalThis.window, 'confirm').mockReturnValue(true);
+    await startDesktop({
+      clearCache: async () => {
+        throw new Error('test cache failure');
+      },
+    });
+    el('[data-page-target="settings"]').click();
+    const button = el<HTMLButtonElement>('#clear-cache');
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(el('#settings-message').textContent).toBe('test cache failure');
+    expect(button.disabled).toBe(false);
+  });
+
+  it('confirms that diagnostics were copied on the help page', async () => {
+    const copyDiagnostics = vi.fn(async () => {});
+    await startDesktop({ copyDiagnostics });
+    el('[data-page-target="help"]').click();
+    el('#copy-diagnostics').click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(copyDiagnostics).toHaveBeenCalledOnce();
+    expect(el('#diagnostic-message').textContent).toBe('Diagnostics copied to the clipboard.');
   });
 
   it('does not imply the browser extension is installed when only the engine is ready', async () => {

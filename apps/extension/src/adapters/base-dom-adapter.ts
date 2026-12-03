@@ -5,6 +5,7 @@ import type { SubtitleAdapter, SubtitleListener } from "./types";
 
 const MAX_DIAGNOSTIC_CANDIDATES = 30;
 const NATIVE_TEXT_TRACK_SELECTOR = "video.textTracks.activeCues";
+const TEXT_TRACK_LIST_EVENTS = ["addtrack", "removetrack", "change"] as const;
 const OBSERVER_OPTIONS: MutationObserverInit = {
   subtree: true,
   childList: true,
@@ -26,6 +27,7 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
   private lastSignature = "";
   private readonly observedRoots = new Set<OpenDomSearchRoot>();
   private readonly observedTextTracks = new Set<TextTrack>();
+  private readonly observedTextTrackLists = new Set<TextTrackList>();
 
   constructor(protected readonly documentRoot: Document = document) {}
 
@@ -46,6 +48,8 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
     this.observer = null;
     this.observedRoots.clear();
     this.clearTextTrackListeners();
+    for (const list of this.observedTextTrackLists) this.unobserveTextTrackList(list);
+    this.observedTextTrackLists.clear();
     if (this.scanTimer !== null) {
       clearTimeout(this.scanTimer);
       this.scanTimer = null;
@@ -122,7 +126,13 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
   }
 
   private handleMutations(records: readonly MutationRecord[]): void {
-    if (records.some((record) => record.type === "childList" && record.addedNodes.length > 0)) {
+    if (
+      records.some(
+        (record) =>
+          record.type === "childList" &&
+          (record.addedNodes.length > 0 || record.removedNodes.length > 0),
+      )
+    ) {
       this.refreshObservedSources(collectOpenDomSearchRoots(this.documentRoot));
     }
     this.scheduleScan();
@@ -141,13 +151,35 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
   private refreshObservedSources(searchRoots: readonly OpenDomSearchRoot[]): void {
     if (!this.observer) return;
 
-    for (const root of searchRoots) {
+    const currentRoots = new Set(searchRoots);
+    if ([...this.observedRoots].some((root) => !currentRoots.has(root))) {
+      // MutationObserver has no per-root unobserve; rebuild when a player is detached.
+      this.observer.disconnect();
+      this.observedRoots.clear();
+    }
+    for (const root of currentRoots) {
       if (this.observedRoots.has(root)) continue;
       this.observer.observe(root, OBSERVER_OPTIONS);
       this.observedRoots.add(root);
     }
 
-    const textTracks = collectTextTracks(searchRoots);
+    const textTrackLists = collectTextTrackLists(searchRoots);
+    for (const list of this.observedTextTrackLists) {
+      if (textTrackLists.has(list)) continue;
+      this.unobserveTextTrackList(list);
+      this.observedTextTrackLists.delete(list);
+    }
+    for (const list of textTrackLists) {
+      if (this.observedTextTrackLists.has(list) || typeof list.addEventListener !== "function") {
+        continue;
+      }
+      for (const event of TEXT_TRACK_LIST_EVENTS) {
+        list.addEventListener(event, this.textTrackListListener);
+      }
+      this.observedTextTrackLists.add(list);
+    }
+
+    const textTracks = collectSubtitleTracks(textTrackLists);
     for (const track of this.observedTextTracks) {
       if (textTracks.has(track)) continue;
       track.removeEventListener("cuechange", this.cueChangeListener);
@@ -160,6 +192,12 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
     }
   }
 
+  private unobserveTextTrackList(list: TextTrackList): void {
+    for (const event of TEXT_TRACK_LIST_EVENTS) {
+      list.removeEventListener(event, this.textTrackListListener);
+    }
+  }
+
   private clearTextTrackListeners(): void {
     for (const track of this.observedTextTracks) {
       track.removeEventListener("cuechange", this.cueChangeListener);
@@ -168,16 +206,29 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
   }
 
   private readonly cueChangeListener = (): void => this.scheduleScan();
+
+  private readonly textTrackListListener = (): void => {
+    this.refreshObservedSources(collectOpenDomSearchRoots(this.documentRoot));
+    this.scheduleScan();
+  };
 }
 
-function collectTextTracks(searchRoots: readonly OpenDomSearchRoot[]): Set<TextTrack> {
-  const tracks = new Set<TextTrack>();
+function collectTextTrackLists(searchRoots: readonly OpenDomSearchRoot[]): Set<TextTrackList> {
+  const lists = new Set<TextTrackList>();
   for (const root of searchRoots) {
     for (const video of root.querySelectorAll<HTMLVideoElement>("video")) {
-      for (let index = 0; index < video.textTracks.length; index += 1) {
-        const track = video.textTracks[index];
-        if (track) tracks.add(track);
-      }
+      lists.add(video.textTracks);
+    }
+  }
+  return lists;
+}
+
+function collectSubtitleTracks(lists: ReadonlySet<TextTrackList>): Set<TextTrack> {
+  const tracks = new Set<TextTrack>();
+  for (const list of lists) {
+    for (let index = 0; index < list.length; index += 1) {
+      const track = list[index];
+      if (track?.kind === "subtitles" || track?.kind === "captions") tracks.add(track);
     }
   }
   return tracks;
@@ -185,7 +236,7 @@ function collectTextTracks(searchRoots: readonly OpenDomSearchRoot[]): Set<TextT
 
 function readActiveTextTrackCues(searchRoots: readonly OpenDomSearchRoot[]): string {
   const texts: string[] = [];
-  for (const track of collectTextTracks(searchRoots)) {
+  for (const track of collectSubtitleTracks(collectTextTrackLists(searchRoots))) {
     if (track.mode !== "showing") continue;
     let activeCues: TextTrackCueList | null;
     try {
