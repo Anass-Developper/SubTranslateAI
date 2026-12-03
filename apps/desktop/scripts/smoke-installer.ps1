@@ -1,4 +1,6 @@
 # Intended for a clean, disposable Windows runner. Do not use on a daily PC.
+param([switch]$IncludeTranslation)
+
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') {
   throw 'This smoke test installs the app and must run on a disposable Windows CI runner.'
@@ -14,8 +16,18 @@ $base = Join-Path $env:RUNNER_TEMP ([Guid]::NewGuid().ToString())
 $install = Join-Path $base 'installed'
 $profileDirectory = Join-Path $base 'profile'
 New-Item -ItemType Directory -Path $profileDirectory | Out-Null
-if (Get-NetTCPConnection -LocalPort 47831 -State Listen -ErrorAction SilentlyContinue) {
-  throw 'Another process is already listening on the SubTranslateAI port.'
+$ports = @(47831)
+if ($IncludeTranslation) {
+  $ports += @(11434, 47832)
+  if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs/Ollama/ollama.exe')) {
+    throw 'The end-to-end check needs a runner without a preinstalled Ollama.'
+  }
+  $env:SUBTRANSLATE_SMOKE_PORT = '47832'
+  $env:OLLAMA_HOST = '127.0.0.1:11434'
+  $env:OLLAMA_MODELS = Join-Path $base 'models'
+}
+if (Get-NetTCPConnection -LocalPort $ports -State Listen -ErrorAction SilentlyContinue) {
+  throw 'Another process is already listening on a port needed for this smoke test.'
 }
 $setup = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$install" -PassThru
 if (-not $setup.WaitForExit(90000)) {
@@ -55,6 +67,10 @@ try {
   $manifest = Get-Content (Join-Path $profileDirectory 'extension/manifest.json') -Raw | ConvertFrom-Json
   if ($manifest.manifest_version -ne 3) { throw 'The bundled browser extension was not copied correctly.' }
   Write-Output 'Verified: installer, desktop window, loopback API, SQLite and bundled browser extension.'
+  if ($IncludeTranslation) {
+    node apps/desktop/scripts/smoke-translation.mjs $base
+    if ($LASTEXITCODE -ne 0) { throw 'Installed app translation smoke test failed.' }
+  }
   Set-Content -Path (Join-Path $directory 'SHA256SUMS.txt') -Value "$hash  $name" -Encoding ascii
 } finally {
   if (-not $app.HasExited) {
