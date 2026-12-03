@@ -2,6 +2,10 @@
 
 SubTranslateAI affiche des sous-titres français, chinois, ou les deux, à partir d'une piste française, chinoise ou anglaise. La traduction est exécutée localement par Hy-MT2 avec Ollama : aucune clé API ni abonnement n'est nécessaire.
 
+[Essayez la démo interactive](https://subtranslateai-demo.wiry-moss-4879.chatgpt.site/) sans installation, ou
+téléchargez [la démo HTML](demo/index.html) pour l’ouvrir hors connexion. Les sous-titres de cette démo
+sont préparés à l’avance.
+
 ## Installation
 
 1. Téléchargez la dernière version depuis les [releases officielles](https://github.com/Anass-Developper/SubTranslateAI-Releases/releases/latest).

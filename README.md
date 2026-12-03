@@ -33,6 +33,10 @@
 
 <p align="center"><sub>Synthetic demonstration — no film, series or third-party subtitle footage is used.</sub></p>
 
+[Try the interactive demo](https://subtranslateai-demo.wiry-moss-4879.chatgpt.site/) in your browser, or download
+[the standalone HTML demo](docs/demo/index.html) to try it offline. It shows prepared French and Chinese
+subtitles, not live translation.
+
 ## At a glance
 
 |                              | SubTranslateAI                                     |

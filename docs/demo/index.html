@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SubTranslateAI · Démo des sous-titres bilingues</title>
+    <meta
+      name="description"
+      content="Découvrez les sous-titres français et chinois de SubTranslateAI, sans installation."
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+        background: #10131d;
+        color: #f7f5ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 840px;
+        margin: auto;
+        padding: 48px 20px;
+      }
+      h1 {
+        font-size: clamp(2rem, 6vw, 3.4rem);
+        line-height: 1.05;
+        margin: 0.4em 0;
+      }
+      p {
+        line-height: 1.6;
+      }
+      .muted {
+        color: #bfc6df;
+      }
+      .label {
+        color: #c1a8ff;
+        font-weight: 700;
+      }
+      .stage {
+        min-height: 275px;
+        display: grid;
+        align-content: end;
+        justify-items: center;
+        border: 1px solid #505679;
+        border-radius: 20px;
+        text-align: center;
+        background:
+          radial-gradient(ellipse at 68% 30%, #493d89, transparent 70%),
+          linear-gradient(160deg, #293d6a, #111528);
+        padding: 20px 12px;
+        margin: 24px 0 15px;
+      }
+      .scene {
+        color: #e0d9fc;
+        font-size: 0.85rem;
+        margin-bottom: 36px;
+      }
+      #fr,
+      #zh {
+        font-weight: 650;
+        font-size: clamp(1.05rem, 3vw, 1.42rem);
+        margin: 5px 0;
+        max-width: 100%;
+      }
+      #zh {
+        color: #d7ceff;
+      }
+      #original {
+        font-size: 0.85rem;
+        margin: 8px 0 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      input[type='range'] {
+        width: 100%;
+        accent-color: #b79aff;
+      }
+      button,
+      a.cta {
+        font: inherit;
+        font-weight: 650;
+        border: 1px solid #686289;
+        border-radius: 8px;
+        padding: 0.6rem 0.8rem;
+        color: inherit;
+        background: #23263a;
+      }
+      button {
+        cursor: pointer;
+      }
+      a.cta {
+        background: #c1a8ff;
+        color: #191128;
+        text-decoration: none;
+        display: inline-block;
+      }
+      button[aria-pressed='true'] {
+        background: #473875;
+        border-color: #c1a8ff;
+      }
+      :focus-visible {
+        outline: 3px solid #ffe486;
+        outline-offset: 3px;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+      fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        min-width: 0;
+        gap: 8px;
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      legend {
+        margin-bottom: 5px;
+        font-size: 0.85rem;
+      }
+      .actions {
+        margin-top: 28px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px;
+      }
+      a {
+        color: #d8c8ff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="label">SubTranslateAI · Démo</span>
+      <h1>Une scène, deux langues.</h1>
+      <p class="muted">
+        Testez l’affichage français et chinois sur un dialogue original. Rien à installer, aucun
+        compte.
+      </p>
+      <section aria-label="Aperçu des sous-titres">
+        <div class="stage">
+          <div class="scene" id="scene">Scène 1 sur 4 · Exemple préparé</div>
+          <p id="fr" lang="fr">Le train part dans cinq minutes.</p>
+          <p id="zh" lang="zh-Hans">火车五分钟后发车。</p>
+          <p id="original" class="muted" lang="en">The train leaves in five minutes.</p>
+        </div>
+        <label for="timeline" class="muted">Parcourir la scène</label>
+        <input id="timeline" type="range" min="0" max="15" value="0" step="1" />
+        <div class="controls">
+          <button type="button" id="play">Lire la scène</button>
+          <fieldset id="languages">
+            <legend>Afficher les sous-titres</legend>
+            <button type="button" data-mode="fr" aria-pressed="false">Français</button>
+            <button type="button" data-mode="zh" aria-pressed="false">中文</button>
+            <button type="button" data-mode="both" aria-pressed="true">Les deux</button>
+          </fieldset>
+        </div>
+      </section>
+      <noscript><p>Activez JavaScript pour parcourir les quatre répliques.</p></noscript>
+      <div class="actions">
+        <a
+          class="cta"
+          href="https://github.com/Anass-Developper/SubTranslateAI-Releases/releases/latest"
+          >Télécharger pour Windows</a
+        >
+        <a
+          href="https://github.com/Anass-Developper/SubTranslateAI/blob/main/docs/INSTALLATION_WINDOWS.md"
+          >Guide d’installation</a
+        >
+        <a href="https://github.com/Anass-Developper/SubTranslateAI/issues/new/choose"
+          >Donner un retour</a
+        >
+      </div>
+      <p class="muted">
+        Cette démo montre des traductions préparées, pas une traduction en direct. L’application
+        traduit les pistes existantes sur votre PC avec Ollama et Hy-MT2. Le premier démarrage
+        télécharge environ 4,6 Go, puis vous chargez manuellement l’extension Chrome ou Edge.
+        L’installateur Windows n’est pas encore signé.
+      </p>
+    </main>
+    <script>
+      const cues = [
+        [
+          'The train leaves in five minutes.',
+          'Le train part dans cinq minutes.',
+          '火车五分钟后发车。',
+        ],
+        [
+          'Wait. Did you bring the tickets?',
+          'Attends. Tu as pris les billets ?',
+          '等等，你带车票了吗？',
+        ],
+        ['Yes. They’re in my bag.', 'Oui. Ils sont dans mon sac.', '带了，在我包里。'],
+        ['Then let’s run!', 'Alors, on se dépêche !', '那我们快跑吧！'],
+      ];
+      const timeline = document.querySelector('#timeline');
+      const play = document.querySelector('#play');
+      const fr = document.querySelector('#fr');
+      const zh = document.querySelector('#zh');
+      const original = document.querySelector('#original');
+      const scene = document.querySelector('#scene');
+      let timer = null;
+      let position = 0;
+      let mode = 'both';
+      function render() {
+        const index = Math.min(cues.length - 1, Math.floor(position / 4));
+        const [english, french, chinese] = cues[index];
+        timeline.value = position;
+        timeline.setAttribute('aria-valuetext', 'Seconde ' + position + ' sur 16');
+        scene.textContent = 'Scène ' + (index + 1) + ' sur 4 · Exemple préparé';
+        original.textContent = english;
+        fr.textContent = french;
+        zh.textContent = chinese;
+        fr.hidden = mode === 'zh';
+        zh.hidden = mode === 'fr';
+      }
+      function stop() {
+        clearInterval(timer);
+        timer = null;
+        play.textContent = position === 15 ? 'Rejouer' : 'Lire la scène';
+      }
+      timeline.addEventListener('input', () => {
+        position = Number(timeline.value);
+        stop();
+        render();
+      });
+      play.addEventListener('click', () => {
+        if (timer !== null) {
+          stop();
+          return;
+        }
+        if (position === 15) position = 0;
+        play.textContent = 'Pause';
+        render();
+        timer = setInterval(() => {
+          if (position === 15) {
+            stop();
+            return;
+          }
+          position += 1;
+          render();
+        }, 1000);
+      });
+      const buttons = document.querySelectorAll('#languages button');
+      for (const button of buttons) {
+        button.addEventListener('click', () => {
+          mode = button.dataset.mode;
+          for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+          render();
+        });
+      }
+      render();
+    </script>
+  </body>
+</html>

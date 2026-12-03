@@ -20,6 +20,7 @@ const interfaceLanguageSelect = requiredSelect('interface-language');
 const settingsForm = requiredForm('settings-form');
 const settingsMessage = requiredElement('settings-message');
 let settingsDirty = false;
+let setupRequested = false;
 let languagePreference: InterfaceLanguage = 'auto';
 let systemLocale: InterfaceLocale = resolveInterfaceLocale('auto', navigator.languages);
 let locale: InterfaceLocale = resolveInterfaceLocale(languagePreference, systemLocale);
@@ -111,28 +112,45 @@ function updateStatus(status: DesktopStatus): void {
     status.modelInstalled,
     translate(locale, status.modelInstalled ? 'modelReady' : 'modelMissing'),
   );
-  const ready = status.serverReady && status.ollamaReachable && status.modelInstalled;
-  setupButton.disabled = status.setupBusy;
+  renderSetupButton(status);
+  if (status.serverError) message.textContent = status.serverError;
+  else if (isLocalEngineReady(status) && !status.setupBusy) {
+    message.textContent = translate(locale, 'readyMessage');
+  }
+}
+
+function isLocalEngineReady(status: DesktopStatus | null): boolean {
+  return Boolean(status?.serverReady && status.ollamaReachable && status.modelInstalled);
+}
+
+function renderSetupButton(status: DesktopStatus | null): void {
+  const ready = isLocalEngineReady(status);
+  const busy = Boolean(status?.setupBusy || setupRequested);
+  setupButton.disabled = ready || busy;
   setupButton.textContent = ready
     ? translate(locale, 'setupComplete')
-    : status.setupBusy
+    : busy
       ? translate(locale, 'setupRunning')
       : translate(locale, 'setupAction');
   setupButton.dataset.complete = String(ready);
-  if (status.serverError) message.textContent = status.serverError;
-  else if (ready && !status.setupBusy) {
-    message.textContent = translate(locale, 'readyMessage');
-  }
 }
 
 async function setupEverything(): Promise<void> {
   const accepted = window.confirm(translate(locale, 'setupConfirmation'));
   if (!accepted) return;
-  setupButton.disabled = true;
+  setupRequested = true;
+  renderSetupButton(latestStatus);
   message.textContent = translate(locale, 'setupPreparing');
-  const result = await window.subTranslate.setupEverything();
-  if (!result.ok) message.textContent = result.error ?? translate(locale, 'setupImpossible');
-  await refreshAll();
+  try {
+    const result = await window.subTranslate.setupEverything();
+    if (!result.ok) message.textContent = result.error ?? translate(locale, 'setupImpossible');
+  } catch (error) {
+    message.textContent = errorMessage(error);
+  } finally {
+    setupRequested = false;
+    renderSetupButton(latestStatus ? { ...latestStatus, setupBusy: false } : null);
+    await refreshAll();
+  }
 }
 
 async function refreshControlPanel(): Promise<void> {
@@ -146,11 +164,9 @@ async function refreshControlPanel(): Promise<void> {
 function updateControlPanel(state: ControlPanelState): void {
   systemLocale = state.systemLocale;
   if (!settingsDirty) {
-    const nextLanguage = state.preferences.interfaceLanguage;
-    const languageChanged = nextLanguage !== languagePreference;
-    languagePreference = nextLanguage;
-    interfaceLanguageSelect.value = nextLanguage;
-    if (languageChanged) applyLocale(false);
+    languagePreference = state.preferences.interfaceLanguage;
+    interfaceLanguageSelect.value = languagePreference;
+    if (resolveInterfaceLocale(languagePreference, systemLocale) !== locale) applyLocale();
     requiredCheckbox('automatic-updates').checked = state.preferences.automaticUpdates;
     requiredSelect('request-timeout').value = String(state.serverSettings.requestTimeoutMs);
     requiredSelect('max-retries').value = String(state.serverSettings.maxRetries);

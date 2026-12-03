@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 
 export interface ShutdownCommand {
   executable: string;
@@ -15,7 +15,9 @@ export function ollamaShutdownCommands(
 ): readonly ShutdownCommand[] {
   const commands: ShutdownCommand[] = [];
   if (platform === 'win32') {
-    const taskkill = systemRoot ? join(systemRoot, 'System32', 'taskkill.exe') : 'taskkill.exe';
+    const taskkill = systemRoot
+      ? win32.join(systemRoot, 'System32', 'taskkill.exe')
+      : 'taskkill.exe';
     commands.push(
       { executable: taskkill, args: ['/IM', 'ollama app.exe', '/T', '/F'] },
       { executable: taskkill, args: ['/IM', 'ollama.exe', '/T', '/F'] },

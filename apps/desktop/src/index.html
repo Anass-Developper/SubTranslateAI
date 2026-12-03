@@ -172,6 +172,12 @@
         background: var(--green);
         box-shadow: 0 0 0 4px rgb(85 214 156 / 0.12);
       }
+      .setup-note {
+        margin: 0 0 14px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.45;
+      }
       #global-message {
         min-height: 22px;
         margin: 15px 2px 0;
@@ -216,6 +222,9 @@
       .button[data-complete='true'] {
         background: rgb(48 151 106 / 0.28);
         cursor: default;
+      }
+      .first-video {
+        margin: 14px 0 0;
       }
       .quick-steps {
         display: grid;
@@ -420,15 +429,19 @@
           <p class="eyebrow">
             Centre de démarrage <span class="version" id="app-version">v—</span>
           </p>
-          <h2>Un clic, puis regarde ta série.</h2>
+          <h2>Configure tes sous-titres en deux étapes</h2>
           <p class="lead">
-            L’application installe le moteur local, prépare Hy‑MT2‑7B et te guide pour activer les
-            sous-titres dans Chrome ou Edge.
+            Installe d’abord le moteur de traduction sur ce PC, puis charge l’extension dans Chrome
+            ou Edge. Aucun compte n’est nécessaire.
           </p>
 
           <div class="grid">
             <section class="card" aria-label="État du logiciel">
-              <h3>État de l’installation</h3>
+              <h3>1. Prépare le moteur local</h3>
+              <p class="setup-note">
+                Prévois environ 8 Go d’espace libre. Le modèle seul fait environ 4,6 Go. Une
+                connexion Internet est nécessaire pour l’installation initiale.
+              </p>
               <div class="states">
                 <div class="state" id="server-state" data-ready="false">
                   <span>Vérification du serveur…</span>
@@ -442,13 +455,13 @@
               </div>
               <p id="global-message" aria-live="polite">Initialisation…</p>
               <div class="actions">
-                <button class="button" id="setup-everything">Tout installer automatiquement</button>
+                <button class="button" id="setup-everything">Installer le moteur local</button>
                 <button class="button secondary" id="refresh">Actualiser</button>
               </div>
             </section>
 
             <section class="card">
-              <h3>Activer l’extension</h3>
+              <h3>2. Charge l’extension dans ton navigateur</h3>
               <div class="quick-steps">
                 <div class="step">
                   <span class="step-number">1</span>
@@ -463,7 +476,8 @@
                 <div class="step">
                   <span class="step-number">3</span>
                   <div>
-                    <strong>Charge le dossier</strong><br />Choisis « extension non empaquetée ».
+                    <strong>Charge le dossier</strong><br />Clique sur « Charger l’extension non
+                    empaquetée » et sélectionne le dossier ouvert.
                   </div>
                 </div>
               </div>
@@ -472,6 +486,11 @@
                 <button class="button secondary" data-browser="chrome">Chrome</button>
                 <button class="button secondary" data-browser="edge">Edge</button>
               </div>
+              <p class="setup-note first-video">
+                Pour ton premier essai, laisse cette application ouverte. Sur une vidéo YouTube avec
+                sous-titres, active-les dans le lecteur, puis choisis Français, 中文 ou les deux
+                dans l’extension.
+              </p>
             </section>
           </div>
 
@@ -625,9 +644,9 @@
             <details>
               <summary>Ollama ou le modèle ne démarre pas</summary>
               <p>
-                Utilise d’abord « Tout installer automatiquement ». Vérifie ensuite que Windows et
-                les pilotes graphiques sont à jour. Le bouton ci-dessous ouvre aussi la page
-                officielle d’Ollama.
+                Utilise d’abord « Installer le moteur local ». Vérifie ensuite que Windows et les
+                pilotes graphiques sont à jour. Le bouton ci-dessous ouvre aussi la page officielle
+                d’Ollama.
               </p>
               <div class="actions">
                 <button class="button secondary" id="open-ollama-help">
