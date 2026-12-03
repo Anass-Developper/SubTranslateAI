@@ -18,6 +18,19 @@ export function resolveInterfaceLocale(
 
 const messages = {
   fr: {
+    srtOpenTitle: 'Ouvrir un fichier SRT à traduire',
+    srtSaveTitle: 'Créer un nouveau fichier SRT',
+    srtNotReady: 'Démarre le moteur local dans l’écran Accueil avant de traduire.',
+    srtPreparing: 'Choisis les fichiers, puis attends la fin de la traduction.',
+    srtCancelling: 'Annulation demandée…',
+    srtProgress: '{translated} sous-titres traduits sur {total}.',
+    srtSuccess: 'Fichier enregistré : {count} sous-titres traduits.',
+    srtCancelled: 'Traduction annulée. Aucun fichier créé.',
+    srtInvalid: 'Choisis deux chemins se terminant par .srt et des langues valides.',
+    srtExists: 'Ce fichier existe déjà. Recommence et choisis un autre nom.',
+    srtBusy: 'Une traduction de fichier est déjà en cours.',
+    srtFailed:
+      'La traduction a échoué. Vérifie le format UTF-8, le moteur local et les droits d’écriture dans le dossier.',
     unsavedChanges: 'Modifications non enregistrées.',
     serverReady: 'Serveur prêt',
     serverStopped: 'Serveur arrêté',
@@ -92,6 +105,19 @@ const messages = {
     updateFailed: 'Mise à jour impossible : {error}',
   },
   en: {
+    srtOpenTitle: 'Open an SRT file to translate',
+    srtSaveTitle: 'Create a new SRT file',
+    srtNotReady: 'Start the local engine from Home before translating.',
+    srtPreparing: 'Choose the files, then wait for translation to finish.',
+    srtCancelling: 'Cancellation requested…',
+    srtProgress: '{translated} of {total} subtitles translated.',
+    srtSuccess: 'File saved: {count} subtitles translated.',
+    srtCancelled: 'Translation cancelled. No file was created.',
+    srtInvalid: 'Choose two .srt paths and valid languages.',
+    srtExists: 'That file already exists. Retry with a new name.',
+    srtBusy: 'A file is already being translated.',
+    srtFailed:
+      'Translation failed. Check the UTF-8 format, the local engine and folder write permissions.',
     unsavedChanges: 'Unsaved changes.',
     serverReady: 'Server ready',
     serverStopped: 'Server stopped',
@@ -181,6 +207,25 @@ export function translate(
 }
 
 const staticTextPairs = [
+  ['Traduire un SRT', 'Translate an SRT'],
+  ['Aperçu expérimental', 'Experimental preview'],
+  ['Traduire un fichier SRT', 'Translate an SRT file'],
+  [
+    'Crée un nouveau fichier de sous-titres sans modifier les timecodes ni envoyer le texte dans le cloud.',
+    'Create a new subtitle file without changing the timestamps or sending text to the cloud.',
+  ],
+  ['Choisis les langues', 'Choose the languages'],
+  ['Langue du fichier d’origine', 'Source file language'],
+  ['Détection automatique', 'Detect automatically'],
+  ['Chinois simplifié', 'Simplified Chinese'],
+  ['Langue du nouveau fichier', 'New file language'],
+  [
+    'Choisis un fichier SRT en UTF-8 de 2 Mio maximum, puis un nom de sortie libre. Un fichier existant ne sera jamais écrasé.',
+    'Choose a UTF-8 SRT of up to 2 MiB, then a new output name. Existing files are never overwritten.',
+  ],
+  ['Choisir le fichier SRT…', 'Choose an SRT file…'],
+  ['Annuler la traduction', 'Cancel translation'],
+  ['Progression de la traduction', 'Translation progress'],
   ['Français + 中文, en local', 'French + 中文, locally'],
   ['Navigation principale', 'Main navigation'],
   ['État du logiciel', 'Software status'],

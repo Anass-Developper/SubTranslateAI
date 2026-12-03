@@ -5,7 +5,16 @@ import { cpus, freemem, totalmem, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { DEFAULT_SERVER_SETTINGS, type ServerSettings, type Stats } from '@dual-subtitles/shared';
-import { app, BrowserWindow, clipboard, ipcMain, nativeTheme, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  shell,
+  type IpcMainInvokeEvent,
+} from 'electron';
 import type { FastifyInstance } from 'fastify';
 
 import { loadConfig } from '../../local-server/src/config.js';
@@ -17,6 +26,7 @@ import type {
   EditableServerSettings,
   InstallResult,
   SaveControlSettingsInput,
+  SrtExportResult,
   UpdateStatus,
 } from './contracts.js';
 import { redactDiagnosticText } from './diagnostic-redaction.js';
@@ -29,14 +39,17 @@ import {
 import { disableOllamaLaunchAtLogin, stopOllamaProcesses } from './ollama-lifecycle.js';
 import { ollamaModelNames } from './ollama-status.js';
 import { DEFAULT_APP_PREFERENCES, readPreferences, writePreferences } from './preferences.js';
+import { createSrtDesktopPreview } from './srt-desktop-preview.js';
 import { readUpdateUrl, UpdateManager } from './update-manager.js';
 
 const MODEL = 'hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M';
 const OLLAMA_TAGS_URL = 'http://127.0.0.1:11434/api/tags';
 const OLLAMA_PS_URL = 'http://127.0.0.1:11434/api/ps';
 const OLLAMA_VERSION_URL = 'http://127.0.0.1:11434/api/version';
-const SERVER_URL = 'http://127.0.0.1:47831';
+const SERVER_PORT = 47_831;
+const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
 const currentDirectory = __dirname;
+const srtDesktopPreviewEnabled = !app.isPackaged && process.argv.includes('--srt-desktop-preview');
 const hiddenLaunch = process.argv.includes('--hidden');
 const smokeTest = process.argv.includes('--smoke-test');
 const smokePort = process.env.SUBTRANSLATE_SMOKE_PORT;
@@ -70,6 +83,36 @@ let quitting = false;
 let preferences: AppPreferences = { ...DEFAULT_APP_PREFERENCES };
 let updateManager: UpdateManager | null = null;
 let ollamaServerProcess: ChildProcess | null = null;
+
+const srtDesktopPreview = createSrtDesktopPreview({
+  port: SERVER_PORT,
+  isReady: async () => {
+    const status = await getStatus();
+    return status.serverReady && status.ollamaReachable && status.modelInstalled;
+  },
+  chooseInput: async () => {
+    if (!mainWindow || quitting) return;
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: translate(activeLocale(), 'srtOpenTitle'),
+      properties: ['openFile'],
+      filters: [{ name: 'SRT', extensions: ['srt'] }],
+    });
+    return result.canceled ? undefined : result.filePaths[0];
+  },
+  chooseOutput: async (defaultPath) => {
+    if (!mainWindow || quitting) return;
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: translate(activeLocale(), 'srtSaveTitle'),
+      defaultPath,
+      filters: [{ name: 'SRT', extensions: ['srt'] }],
+    });
+    return result.canceled ? undefined : result.filePath;
+  },
+  onProgress: (progress) => {
+    if (mainWindow && !mainWindow.isDestroyed())
+      mainWindow.webContents.send('desktop:srt-progress', progress);
+  },
+});
 
 console.error(`[SubTranslateAI] Démarrage (Electron ${process.versions.electron}).`);
 
@@ -115,7 +158,7 @@ async function startServer(): Promise<void> {
     OLLAMA_CONCURRENCY: '2',
     DATABASE_PATH: join(app.getPath('userData'), 'subtitles.db'),
     LOG_LEVEL: 'warn',
-    PORT: '47831',
+    PORT: String(SERVER_PORT),
     REQUEST_TIMEOUT_MS: '45000',
   });
 
@@ -206,6 +249,24 @@ function registerIpcHandlers(): void {
     await shell.openExternal('https://ollama.com/download/windows');
   });
   ipcMain.handle('desktop:copy-diagnostics', async () => copyDiagnostics());
+  ipcMain.handle('desktop:srt-preview-enabled', (event) => allowSrtPreview(event));
+  ipcMain.handle('desktop:export-srt', async (event, input: unknown): Promise<SrtExportResult> =>
+    allowSrtPreview(event) ? srtDesktopPreview.export(input) : { kind: 'unavailable' },
+  );
+  ipcMain.handle('desktop:cancel-srt', (event) => {
+    if (allowSrtPreview(event)) srtDesktopPreview.cancel();
+  });
+}
+
+function allowSrtPreview(event: IpcMainInvokeEvent): boolean {
+  return (
+    srtDesktopPreviewEnabled &&
+    !quitting &&
+    mainWindow !== null &&
+    !mainWindow.isDestroyed() &&
+    event.sender === mainWindow.webContents &&
+    event.senderFrame === mainWindow.webContents.mainFrame
+  );
 }
 
 async function initializeUpdates(): Promise<void> {
@@ -794,6 +855,7 @@ function delay(milliseconds: number): Promise<void> {
 async function shutdown(): Promise<void> {
   if (quitting) return;
   quitting = true;
+  srtDesktopPreview.cancel();
   if (server) await server.close().catch(() => undefined);
   await disableOllamaLaunchAtLogin();
   if (ollamaServerProcess && !ollamaServerProcess.killed) ollamaServerProcess.kill();

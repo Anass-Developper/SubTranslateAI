@@ -70,6 +70,20 @@ export interface SaveControlSettingsInput {
   memoryCacheEntries: number;
 }
 
+export interface SrtExportRequest {
+  source: 'auto' | 'en' | 'fr' | 'zh';
+  target: 'fr' | 'zh';
+}
+
+export interface SrtExportProgress {
+  translated: number;
+  total: number;
+}
+
+export type SrtExportResult =
+  | { kind: 'complete'; count: number }
+  | { kind: 'cancelled' | 'invalid' | 'unavailable' | 'busy' | 'exists' | 'failed' };
+
 export interface DesktopApi {
   getStatus(): Promise<DesktopStatus>;
   setupEverything(): Promise<InstallResult>;
@@ -84,6 +98,10 @@ export interface DesktopApi {
   openExtensionsPage(browser: 'chrome' | 'edge'): Promise<void>;
   openOllamaDownload(): Promise<void>;
   copyDiagnostics(): Promise<void>;
+  getSrtPreviewEnabled(): Promise<boolean>;
+  exportSrt(request: SrtExportRequest): Promise<SrtExportResult>;
+  cancelSrt(): Promise<void>;
+  onSrtProgress(callback: (progress: SrtExportProgress) => void): () => void;
   onProgress(callback: (message: string) => void): () => void;
   onUpdateStatus(callback: (status: UpdateStatus) => void): () => void;
 }
