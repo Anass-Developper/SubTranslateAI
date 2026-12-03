@@ -32,7 +32,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run lint && npm run test && npm run build",
-    "validate:evaluation": "node packages/shared/scripts/validate-evaluation.mjs"
+    "validate:evaluation": "node packages/shared/scripts/validate-evaluation.mjs",
+    "translate:srt": "node apps/local-server/dist/translate-srt.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
