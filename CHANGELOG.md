@@ -4,6 +4,14 @@ All notable user-facing changes are documented here.
 
 ## [Unreleased]
 
+## [1.2.0]
+
+- Simplified the desktop interface, with less visual clutter, clearer settings, keyboard focus, and light and dark system themes.
+- Clarified first-run setup, the model download size and how to load the browser extension.
+- Improved handling of visible HTML5 subtitle track changes without changing website caption settings.
+- Added a local SRT translation command for source checkouts and a public practice demo.
+- Added a separate Windows preview build and startup check without publishing to the stable channel.
+
 ## [1.1.13] - 2026-09-01
 
 - Accept established target-language equivalents for acronyms, such as translating `ONU` to `联合国`, instead of reporting the local translation service as unavailable.
