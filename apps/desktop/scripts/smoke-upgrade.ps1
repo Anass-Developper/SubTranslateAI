@@ -36,7 +36,8 @@ function Install-Version([string]$InstallerPath, [string]$ExpectedVersion) {
     $setup.Dispose()
   }
   $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion
-  if ($actual -ne $ExpectedVersion) {
+  # Windows PE resources commonly append a zero revision to the package version.
+  if ($actual -ne $ExpectedVersion -and $actual -ne "$ExpectedVersion.0") {
     throw "Expected installed version $ExpectedVersion; found $actual."
   }
 }
