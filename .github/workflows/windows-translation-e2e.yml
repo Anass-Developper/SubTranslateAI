@@ -1,0 +1,47 @@
+name: Windows translation end-to-end
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-translation-e2e.yml'
+      - 'apps/desktop/scripts/smoke-translation.mjs'
+      - 'apps/desktop/scripts/smoke-installer.ps1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-translation-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  translate:
+    # Do not download and execute installers for code from outside the repository.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    name: Install, set up Ollama and translate
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build a preview without auto-updates
+        run: npm run package:windows
+
+      - name: Install and translate using the real local engine
+        shell: pwsh
+        timeout-minutes: 35
+        run: ./apps/desktop/scripts/smoke-installer.ps1 -IncludeTranslation

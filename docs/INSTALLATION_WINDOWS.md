@@ -47,3 +47,7 @@ version installée par `SubTranslateAI-Setup`, pas l’ancien exécutable portab
 
 Cette édition utilise uniquement Ollama et Hy‑MT2‑7B sur `127.0.0.1`. Elle ne contient
 aucune clé OpenCode Go et n’envoie pas les sous-titres à une API distante.
+
+## Si la signature d’Ollama n’est pas validée
+
+SubTranslateAI n’exécute pas le fichier téléchargé s’il ne peut pas vérifier sa signature. Ne désactive pas la protection Windows. Dans un navigateur, ouvre la [page officielle d’Ollama pour Windows](https://ollama.com/download/windows), installe Ollama normalement si Windows fait confiance à sa signature, puis reviens dans SubTranslateAI et clique sur **Installer le moteur local**. L’application détecte Ollama déjà installé et ne télécharge que le modèle manquant. Si Windows refuse aussi cette installation, arrête-toi et conserve le message exact pour le diagnostic.
