@@ -1,0 +1,45 @@
+name: Windows installer upgrade
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-upgrade.yml'
+      - 'apps/desktop/scripts/smoke-upgrade.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upgrade:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    name: Upgrade from official v1.1.13
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build a preview without auto-updates
+        run: npm run package:windows
+
+      - name: Verify the installed upgrade and retained profile
+        shell: pwsh
+        timeout-minutes: 12
+        run: ./apps/desktop/scripts/smoke-upgrade.ps1
