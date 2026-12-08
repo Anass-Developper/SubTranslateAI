@@ -13,6 +13,8 @@ const api: DesktopApi = {
   getStatus: () => ipcRenderer.invoke('desktop:get-status') as Promise<DesktopStatus>,
   setupEverything: () => ipcRenderer.invoke('desktop:setup-everything') as Promise<InstallResult>,
   installModel: () => ipcRenderer.invoke('desktop:install-model') as Promise<InstallResult>,
+  switchLocalEngine: (engine) =>
+    ipcRenderer.invoke('desktop:switch-local-engine', engine) as Promise<InstallResult>,
   getControlPanel: () =>
     ipcRenderer.invoke('desktop:get-control-panel') as Promise<ControlPanelState>,
   saveControlPanel: (input: SaveControlSettingsInput) =>

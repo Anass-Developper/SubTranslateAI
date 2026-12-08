@@ -19,6 +19,8 @@ const inactiveStatus: DesktopStatus = {
   ollamaInstalled: false,
   modelInstalled: false,
   model: 'Hy-MT2',
+  engineProfile: 'standard',
+  enginePreviewAvailable: false,
   extensionPath: 'extension',
   version: 'test',
   setupBusy: false,
@@ -50,6 +52,7 @@ async function startDesktop(overrides: Partial<DesktopApi> = {}) {
         automaticUpdates: false,
         launchAtLogin: false,
         interfaceLanguage: 'en',
+        localEngine: 'standard',
       },
       systemLocale: 'en',
       serverSettings: { requestTimeoutMs: 45_000, maxRetries: 1, memoryCacheEntries: 1_000 },
@@ -84,6 +87,53 @@ describe('desktop first launch', () => {
     el('[data-browser="edge"]').click();
     expect(api.openExtensionsPage).toHaveBeenCalledWith('edge');
     expect(api.setupEverything).not.toHaveBeenCalled();
+  });
+
+  it('hides the engine chooser during a regular launch', async () => {
+    await startDesktop();
+    expect(el('#engine-choice').hidden).toBe(true);
+  });
+
+  it('asks before switching and waits for restart without downloading a model', async () => {
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    const switchLocalEngine = vi.fn(async () => ({ ok: true }));
+    const api = await startDesktop({
+      getStatus: async () => ({ ...inactiveStatus, enginePreviewAvailable: true }),
+      switchLocalEngine,
+    });
+    const picker = el<HTMLSelectElement>('#engine-profile');
+    const apply = el<HTMLButtonElement>('#apply-engine-profile');
+    expect(el('#engine-choice').hidden).toBe(false);
+    expect(apply.disabled).toBe(true);
+    picker.value = 'light';
+    picker.dispatchEvent(new Event('change'));
+    apply.click();
+    expect(switchLocalEngine).not.toHaveBeenCalled();
+    apply.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('Hy-MT3-1.8B'));
+    expect(switchLocalEngine).toHaveBeenCalledExactlyOnceWith('light');
+    expect(api.setupEverything).not.toHaveBeenCalled();
+    expect(apply.disabled).toBe(true);
+    expect(el('#engine-profile-message').textContent).toBe('Restarting the app…');
+  });
+
+  it('shows the light profile size and model name when requesting installation', async () => {
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await startDesktop({
+      getStatus: async () => ({
+        ...inactiveStatus,
+        enginePreviewAvailable: true,
+        engineProfile: 'light',
+      }),
+    });
+    expect(el('#engine-storage-note').textContent).toContain('1.35 GB');
+    expect(el('#model-state').textContent).toContain('Hy-MT3-1.8B');
+    el('#setup-everything').click();
+    expect(confirmation).toHaveBeenCalledWith(expect.stringContaining('1.35 GB'));
   });
 
   it('sets the current navigation page and focuses it', async () => {

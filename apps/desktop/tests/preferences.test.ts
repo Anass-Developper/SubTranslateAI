@@ -25,7 +25,16 @@ describe('normalizePreferences', () => {
       automaticUpdates: false,
       launchAtLogin: false,
       interfaceLanguage: 'en',
+      localEngine: 'standard',
     });
+  });
+
+  it('accepts only pinned local-engine aliases', () => {
+    expect(normalizePreferences({ localEngine: 'light' }).localEngine).toBe('light');
+    expect(normalizePreferences({ localEngine: 'https://other.invalid' }).localEngine).toBe(
+      'standard',
+    );
+    expect(normalizePreferences({ localEngine: '__proto__' }).localEngine).toBe('standard');
   });
 
   it('désactive une ancienne préférence de démarrage avec Windows', () => {
@@ -33,6 +42,7 @@ describe('normalizePreferences', () => {
       automaticUpdates: true,
       launchAtLogin: false,
       interfaceLanguage: 'auto',
+      localEngine: 'standard',
     });
   });
 });

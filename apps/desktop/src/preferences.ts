@@ -2,11 +2,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 import type { AppPreferences } from './contracts.js';
 import { isInterfaceLanguage } from './i18n.js';
+import { isLocalEngineId } from './local-engine.js';
 
 export const DEFAULT_APP_PREFERENCES: Readonly<AppPreferences> = Object.freeze({
   automaticUpdates: true,
   launchAtLogin: false,
   interfaceLanguage: 'auto',
+  localEngine: 'standard',
 });
 
 export function normalizePreferences(value: unknown): AppPreferences {
@@ -21,6 +23,9 @@ export function normalizePreferences(value: unknown): AppPreferences {
     interfaceLanguage: isInterfaceLanguage(candidate.interfaceLanguage)
       ? candidate.interfaceLanguage
       : DEFAULT_APP_PREFERENCES.interfaceLanguage,
+    localEngine: isLocalEngineId(candidate.localEngine)
+      ? candidate.localEngine
+      : DEFAULT_APP_PREFERENCES.localEngine,
   };
 }
 
