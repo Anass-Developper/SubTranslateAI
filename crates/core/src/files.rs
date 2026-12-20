@@ -1,5 +1,6 @@
 //! Traduit un fichier de sous-titres, ou sous-titre une vidéo.
 
+use crate::say;
 use crate::asr::{Pace, Segment, Segmenter, to_cues};
 use crate::subs::{self, Cue};
 use crate::translate::{Cue as Line, Priority, Request};
@@ -44,18 +45,18 @@ impl App {
         progress: impl Fn(Progress) + Send + Sync,
     ) -> Result<Output> {
         if targets.iter().any(|t| lang::get(t).is_none()) {
-            bail!("Langue inconnue.");
+            bail!("{}", say!("Langue inconnue.", "Unknown language."));
         }
         let ext = extension(path);
         let (cues, heard) = if SUBTITLES.contains(&ext.as_str()) {
             if std::fs::metadata(path)?.len() > MAX_SUBTITLE_BYTES {
-                bail!("Ce fichier de sous-titres est anormalement gros.");
+                bail!("{}", say!("Ce fichier de sous-titres est anormalement gros.", "This subtitle file is unusually large."));
             }
             (subs::parse(&subs::decode(&std::fs::read(path)?))?, None)
         } else if media::EXTENSIONS.contains(&ext.as_str()) {
             self.transcribe(path, &progress).await?
         } else {
-            bail!("Format non pris en charge : .{ext}");
+            bail!("{}", say!("Format non pris en charge : .{ext}", "Unsupported format: .{ext}"));
         };
         let source = heard.or_else(|| lang::detect_many(cues.iter().map(|c| c.text.as_str())));
         let (translated, missed) = self.translate_cues(&cues, source, targets, keep_source, &progress).await?;
@@ -98,9 +99,9 @@ impl App {
             }
             progress(Progress::Listening { ratio });
         }
-        decoder.await.map_err(|_| anyhow!("Le décodage s'est interrompu."))??;
+        decoder.await.map_err(|_| anyhow!("{}", say!("Le décodage s'est interrompu.", "Decoding stopped unexpectedly.")))??;
         if cues.is_empty() {
-            bail!("Aucune parole reconnue dans ce fichier.");
+            bail!("{}", say!("Aucune parole reconnue dans ce fichier.", "No speech was recognized in this file."));
         }
         let most = languages.iter().max_by_key(|l| languages.iter().filter(|o| o == l).count()).copied();
         Ok((cues, most))
@@ -151,7 +152,7 @@ impl App {
 
 fn write_beside(source: &Path, targets: &[String], content: &str) -> Result<PathBuf> {
     use std::io::Write;
-    let stem = source.file_stem().context("nom de fichier invalide")?.to_string_lossy();
+    let stem = source.file_stem().with_context(|| say!("nom de fichier invalide", "invalid file name"))?.to_string_lossy();
     let tag = targets.join("-");
     for n in 1..1000 {
         let name = if n == 1 { format!("{stem}.{tag}.srt") } else { format!("{stem}.{tag} ({n}).srt") };
@@ -164,10 +165,10 @@ fn write_beside(source: &Path, targets: &[String], content: &str) -> Result<Path
                 return Ok(path);
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(e).with_context(|| format!("Impossible d'écrire dans ce dossier ({}).", path.display())),
+            Err(e) => return Err(e).with_context(|| say!("Impossible d'écrire dans ce dossier ({}).", "Cannot write to this folder ({}).", path.display())),
         }
     }
-    bail!("Trop de versions de ce fichier existent déjà.")
+    bail!("{}", say!("Trop de versions de ce fichier existent déjà.", "Too many versions of this file already exist."))
 }
 
 #[cfg(test)]

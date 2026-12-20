@@ -9,6 +9,7 @@ pub mod models;
 pub mod phrases;
 pub mod prompt;
 pub mod romanize;
+pub mod say;
 pub mod server;
 pub mod store;
 pub mod subs;

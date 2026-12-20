@@ -201,6 +201,13 @@ body.popup {
   padding-left: 11px;
   border-left: 3px solid var(--good);
 }
+.popup .found.off {
+  border-left-color: #ffd93b;
+}
+.popup .notice button {
+  display: block;
+  margin-top: 10px;
+}
 .popup .listen {
   display: grid;
   gap: 7px;

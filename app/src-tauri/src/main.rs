@@ -3,7 +3,7 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use subtranslate_core::{App, Config, PORT, Prefs, Status, files, lang, phrases, romanize, server, store::Phrase, translate};
+use subtranslate_core::{App, Config, PORT, Prefs, Status, files, lang, phrases, romanize, say, server, store::Phrase, translate};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -26,8 +26,12 @@ fn prefs(core: Core<'_>) -> Prefs {
     core.prefs()
 }
 #[tauri::command]
-async fn set_prefs(core: Core<'_>, prefs: Prefs) -> Outcome<()> {
-    core.set_prefs(prefs).await.map_err(explain)
+async fn set_prefs(app: AppHandle, core: Core<'_>, prefs: Prefs) -> Outcome<()> {
+    core.set_prefs(prefs).await.map_err(explain)?;
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        tray.set_menu(tray_menu(&app).ok()).ok();
+    }
+    Ok(())
 }
 #[tauri::command]
 fn languages() -> &'static [lang::Language] {
@@ -38,7 +42,7 @@ async fn translate_text(core: Core<'_>, text: String, targets: Vec<String>) -> O
     let text = text.chars().take(400).collect();
     let cue = translate::Cue { id: String::new(), text, context: vec![] };
     let request = translate::Request { cues: vec![cue], source: None, targets, priority: Default::default(), romanize: true };
-    let line = core.translate(request).await.map_err(explain)?.pop().ok_or("réponse vide")?;
+    let line = core.translate(request).await.map_err(explain)?.pop().ok_or_else(|| say!("réponse vide", "empty answer"))?;
     match line.error {
         Some(error) => Err(error),
         None => Ok(line),
@@ -79,6 +83,8 @@ struct PhraseView {
     #[serde(flatten)]
     phrase: Phrase,
     reading: Vec<romanize::Ruby>,
+    /// La vidéo peut être rouverte.
+    linked: bool,
 }
 
 #[tauri::command]
@@ -94,9 +100,17 @@ fn list_phrases(core: Core<'_>) -> Outcome<Vec<PhraseView>> {
             } else {
                 vec![]
             };
-            PhraseView { phrase, reading }
+            let linked = phrases::link(&phrase).is_some();
+            PhraseView { phrase, reading, linked }
         })
         .collect())
+}
+#[tauri::command]
+fn open_phrase(app: AppHandle, core: Core<'_>, id: i64) -> Outcome<()> {
+    let all = core.store.phrases().map_err(explain)?;
+    let link = all.iter().find(|p| p.id == id).and_then(phrases::link);
+    let link = link.ok_or_else(|| say!("L'adresse de cette vidéo n'a pas été gardée.", "This video's address was not kept."))?;
+    app.opener().open_url(link, None::<&str>).map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn delete_phrase(core: Core<'_>, id: i64) -> Outcome<()> {
@@ -128,7 +142,7 @@ fn open_models_dir(app: AppHandle, core: Core<'_>) -> Outcome<()> {
 fn extension_dir(app: AppHandle, open: bool) -> Outcome<PathBuf> {
     let dir = resource(&app, "extension", "../../extension/dist");
     if !dir.join("manifest.json").is_file() {
-        return Err("L'extension n'est pas incluse dans cette version.".into());
+        return Err(say!("L'extension n'est pas incluse dans cette version.", "The extension is not included in this version."));
     }
     if open {
         app.opener().reveal_item_in_dir(dir.join("manifest.json")).map_err(|e| e.to_string())?;
@@ -174,6 +188,13 @@ fn show(app: &AppHandle) {
     }
 }
 
+const TRAY: &str = "main";
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let open = MenuItem::with_id(app, "open", say!("Ouvrir SubTranslateAI", "Open SubTranslateAI"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", say!("Quitter", "Quit"), true, None::<&str>)?;
+    Menu::with_items(app, &[&open, &quit])
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let data_dir = match std::env::var_os("SUBTRANSLATE_DATA") {
@@ -196,12 +217,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         core.set_server_error(result.err().map(explain));
     });
 
-    let open = MenuItem::with_id(app, "open", "Ouvrir SubTranslateAI", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
-    TrayIconBuilder::new()
+    TrayIconBuilder::with_id(TRAY)
         .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?)
         .tooltip("SubTranslateAI")
-        .menu(&Menu::with_items(app, &[&open, &quit])?)
+        .menu(&tray_menu(&handle)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show(app),
@@ -238,7 +257,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             status, prefs, set_prefs, languages, translate_text, install_model, pause_install, remove_model, process_file,
-            list_phrases, delete_phrase, export_phrases, forget_lines, reveal, open_models_dir, extension_dir, autostart,
+            list_phrases, open_phrase, delete_phrase, export_phrases, forget_lines, reveal, open_models_dir, extension_dir, autostart,
             set_autostart
         ])
         .run(tauri::generate_context!())

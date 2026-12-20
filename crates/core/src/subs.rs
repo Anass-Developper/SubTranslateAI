@@ -42,7 +42,7 @@ pub fn parse(source: &str) -> Result<Vec<Cue>> {
     // Les ASS répètent souvent une même ligne sur plusieurs calques.
     cues.dedup();
     if cues.is_empty() {
-        bail!("Aucun sous-titre lisible dans ce fichier.");
+        bail!("{}", crate::say!("Aucun sous-titre lisible dans ce fichier.", "No readable subtitle in this file."));
     }
     Ok(cues)
 }

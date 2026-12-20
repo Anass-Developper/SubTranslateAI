@@ -1,5 +1,6 @@
 //! Catalogue des modèles et téléchargement vérifié.
 
+use crate::say;
 use anyhow::{Context, Result, bail};
 use futures_util::StreamExt;
 use serde::Serialize;
@@ -127,7 +128,7 @@ pub fn get(id: &str) -> Option<&'static Model> {
 
 /// Télécharge les fichiers manquants, avec reprise et contrôle d'empreinte.
 pub async fn install(http: &reqwest::Client, model: &Model, dir: &Path, progress: impl Fn(u64)) -> Result<()> {
-    tokio::fs::create_dir_all(dir).await.with_context(|| format!("création de {}", dir.display()))?;
+    tokio::fs::create_dir_all(dir).await.with_context(|| say!("création de {}", "creating {}", dir.display()))?;
     let mut base = 0;
     for file in model.files {
         let path = dir.join(file.name);
@@ -160,12 +161,12 @@ async fn fetch(http: &reqwest::Client, url: &str, bytes: u64, sha256: &str, path
     }
     if done > bytes {
         tokio::fs::remove_file(&part).await?;
-        bail!("Téléchargement partiel invalide : relance l'installation.");
+        bail!("{}", say!("Téléchargement partiel invalide : relance l'installation.", "Invalid partial download: start the installation again."));
     }
     if let Some(free) = free_space(path.parent().unwrap_or(path))
         && free < bytes - done + (200 << 20)
     {
-        bail!("Espace disque insuffisant : il manque {} Mo.", (bytes - done + (200 << 20) - free) >> 20);
+        bail!("{}", say!("Espace disque insuffisant : il manque {} Mo.", "Not enough disk space: {} MB missing.", (bytes - done + (200 << 20) - free) >> 20));
     }
     if done < bytes {
         let mut request = http.get(url);
@@ -181,7 +182,7 @@ async fn fetch(http: &reqwest::Client, url: &str, bytes: u64, sha256: &str, path
         let mut out = tokio::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).open(&part).await?;
         let mut stream = response.bytes_stream();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.context("connexion interrompue, relance pour reprendre")?;
+            let chunk = chunk.with_context(|| say!("connexion interrompue, relance pour reprendre", "connection lost, start again to resume"))?;
             out.write_all(&chunk).await?;
             hasher.update(&chunk);
             done += chunk.len() as u64;
@@ -192,7 +193,7 @@ async fn fetch(http: &reqwest::Client, url: &str, bytes: u64, sha256: &str, path
     let digest = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
     if done != bytes || digest != sha256 {
         tokio::fs::remove_file(&part).await.ok();
-        bail!("Le fichier reçu ne correspond pas à l'original ; il a été supprimé.");
+        bail!("{}", say!("Le fichier reçu ne correspond pas à l'original ; il a été supprimé.", "The downloaded file does not match the original, so it was deleted."));
     }
     tokio::fs::rename(&part, path).await?;
     Ok(())

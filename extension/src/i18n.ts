@@ -20,6 +20,14 @@ const fr = {
   listenText: 'Pour une vidéo sans sous-titres. Le texte arrive juste après la voix.',
   found: 'Sous-titres trouvés',
   foundText: '{translated} répliques traduites sur {total}',
+  captionsOff: 'Aucun sous-titre affiché',
+  captionsOffText:
+    'Active les sous-titres dans le lecteur de la vidéo (bouton CC sur YouTube) : ils seront traduits à l’avance.',
+  captionsHint: 'Active les sous-titres du lecteur : SubTranslateAI les traduira',
+  update: 'L’extension a une mise à jour. Recharge-la, puis recharge la page de la vidéo (F5).',
+  updateButton: 'Recharger l’extension',
+  mismatch:
+    'L’extension et l’application n’ont pas la même version. Installe la dernière version de SubTranslateAI sur ton PC.',
   listenStop: 'Arrêter l’écoute',
   listenNoModel: 'Il faut le modèle d’écoute : télécharge-le dans les réglages de SubTranslateAI.',
   site: 'Toujours activer sur ce site',
@@ -58,6 +66,7 @@ const fr = {
   diagnostics: 'Diagnostic',
   offline: 'Ouvre SubTranslateAI sur ton PC pour voir la traduction',
   setup: 'Télécharge le traducteur dans SubTranslateAI',
+  reload: 'Recharge la page (F5) pour retrouver la traduction',
   timeout: 'La traduction met trop de temps',
   server: 'Cette réplique n’a pas pu être traduite',
 };
@@ -82,6 +91,14 @@ const en: Record<Key, string> = {
   listenText: 'For a video without subtitles. The text comes just after the voice.',
   found: 'Subtitles found',
   foundText: '{translated} of {total} lines translated',
+  captionsOff: 'No subtitles on screen',
+  captionsOffText:
+    'Turn on subtitles in the video player (the CC button on YouTube): they will be translated ahead.',
+  captionsHint: 'Turn on the player’s subtitles and SubTranslateAI will translate them',
+  update: 'The extension has an update. Reload it, then reload the video page (F5).',
+  updateButton: 'Reload the extension',
+  mismatch:
+    'The extension and the app have different versions. Install the latest SubTranslateAI on your PC.',
   listenStop: 'Stop listening',
   listenNoModel: 'This needs the listening model: download it in the SubTranslateAI settings.',
   site: 'Always turn on for this site',
@@ -120,6 +137,7 @@ const en: Record<Key, string> = {
   diagnostics: 'Diagnostics',
   offline: 'Open SubTranslateAI on your PC to see the translation',
   setup: 'Download the translator in SubTranslateAI',
+  reload: 'Reload the page (F5) to get the translation back',
   timeout: 'The translation is taking too long',
   server: 'This line could not be translated',
 };

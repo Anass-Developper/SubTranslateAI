@@ -10,7 +10,7 @@ const request: TranslateRequest = {
 
 function background(reply: unknown) {
   const sendMessage = vi.fn().mockResolvedValue(reply);
-  vi.stubGlobal('chrome', { runtime: { sendMessage } });
+  vi.stubGlobal('chrome', { runtime: { id: 'abc', sendMessage } });
   return sendMessage;
 }
 
@@ -40,9 +40,22 @@ describe("client de l'application locale", () => {
       },
       'setup',
     ],
+    [
+      {
+        status: 200,
+        data: { lines: [{ id: '1', error: 'The Hy-MT3 1.8B model is not installed.' }] },
+      },
+      'setup',
+    ],
   ])('classe la panne %j', async (reply, kind) => {
     background(reply);
     await expect(new ServerClient().translate(request)).rejects.toMatchObject({ kind });
+  });
+
+  it("demande de recharger la page quand l'extension a été remplacée", async () => {
+    const sendMessage = vi.fn().mockRejectedValue(new Error('Extension context invalidated.'));
+    vi.stubGlobal('chrome', { runtime: { id: undefined, sendMessage } });
+    await expect(new ServerClient().translate(request)).rejects.toMatchObject({ kind: 'reload' });
   });
 
   it("garde les répliques réussies d'un lot abîmé", async () => {

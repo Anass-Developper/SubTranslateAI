@@ -22,6 +22,22 @@ fn field(s: &str) -> String {
     s.split(['\t', '\n', '\r']).collect::<Vec<_>>().join(" ")
 }
 
+/// Adresse qui rouvre la vidéo juste avant la réplique, quand le site le permet.
+pub fn link(phrase: &Phrase) -> Option<String> {
+    let mut url = reqwest::Url::parse(&phrase.url).ok().filter(|u| u.scheme() == "https")?;
+    let host = url.host_str()?.trim_start_matches("www.").to_owned();
+    let seconds = (phrase.time_ms / 1000 - 1).max(0).to_string();
+    match host.as_str() {
+        // Les premières versions ne gardaient pas l'identifiant de la vidéo.
+        "youtube.com" if url.path() == "/watch" && !url.query_pairs().any(|(name, _)| name == "v") => return None,
+        "youtube.com" | "bilibili.com" => {
+            url.query_pairs_mut().append_pair("t", &seconds);
+        }
+        _ => {}
+    }
+    Some(url.into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -36,5 +52,15 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(anki(&[p]).lines().last().unwrap(), "a b &lt;i&gt;\t你好\tnǐ hǎo\tT");
+    }
+
+    #[test]
+    fn links_back_to_the_video() {
+        let at = |url: &str| link(&Phrase { url: url.into(), time_ms: 65_400, ..Default::default() });
+        assert_eq!(at("https://www.youtube.com/watch?v=abc").unwrap(), "https://www.youtube.com/watch?v=abc&t=64");
+        assert_eq!(at("https://www.netflix.com/watch/1").unwrap(), "https://www.netflix.com/watch/1");
+        assert_eq!(at("https://www.youtube.com/watch"), None);
+        assert_eq!(at("javascript:alert(1)"), None);
+        assert_eq!(at("file:///C:/Windows"), None);
     }
 }

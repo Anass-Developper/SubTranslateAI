@@ -1,5 +1,6 @@
 //! Pilotage de `llama-server` : un processus par modèle, fermé avec l'application.
 
+use crate::say;
 use crate::models::Model;
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
@@ -86,10 +87,10 @@ impl Engine {
 
     async fn launch(&self, model: &'static Model, dir: &Path, idle: Duration) -> Result<Running> {
         if !self.exe.is_file() {
-            bail!("Le moteur est introuvable ({}). Réinstalle SubTranslateAI.", self.exe.display());
+            bail!("{}", say!("Le moteur est introuvable ({}). Réinstalle SubTranslateAI.", "The engine is missing ({}). Reinstall SubTranslateAI.", self.exe.display()));
         }
         if !model.installed(dir) {
-            bail!("Le modèle {} n'est pas installé.", model.name);
+            bail!("{}", say!("Le modèle {} n'est pas installé.", "The {} model is not installed.", model.name));
         }
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
         let key: String = (0..32).map(|_| format!("{:x}", rand::random_range(0..16u8))).collect();
@@ -113,7 +114,7 @@ impl Engine {
         }
         #[cfg(windows)]
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-        let mut child = command.spawn().context("lancement du moteur")?;
+        let mut child = command.spawn().with_context(|| say!("lancement du moteur", "starting the engine"))?;
         #[cfg(windows)]
         let job = job::Job::holding(&child)?;
 
@@ -136,13 +137,13 @@ impl Engine {
             if let Some(status) = child.try_wait()? {
                 tokio::time::sleep(Duration::from_millis(100)).await;
                 let reason = self.log_tail().iter().rev().find(|l| l.contains("error") || l.contains("failed")).cloned().unwrap_or_default();
-                bail!("Le moteur s'est arrêté au démarrage ({status}). {reason}");
+                bail!("{}", say!("Le moteur s'est arrêté au démarrage ({status}). {reason}", "The engine stopped while starting ({status}). {reason}"));
             }
             if self.http.get(format!("{base}/health")).timeout(Duration::from_secs(2)).send().await.is_ok_and(|r| r.status().is_success()) {
                 break;
             }
             if Instant::now() > deadline {
-                bail!("Le moteur ne répond pas après 3 minutes.");
+                bail!("{}", say!("Le moteur ne répond pas après 3 minutes.", "The engine has not answered after 3 minutes."));
             }
             tokio::time::sleep(Duration::from_millis(120)).await;
         }
@@ -183,7 +184,7 @@ impl Engine {
     async fn send(&self, body: Value) -> Result<(String, Option<String>)> {
         let (base, key) = {
             let guard = self.running.read().await;
-            let r = guard.as_ref().context("Le moteur n'est pas démarré.")?;
+            let r = guard.as_ref().with_context(|| say!("Le moteur n'est pas démarré.", "The engine is not running."))?;
             (r.base.clone(), r.key.clone())
         };
         let response = self
@@ -194,12 +195,12 @@ impl Engine {
             .json(&body)
             .send()
             .await
-            .context("Le moteur local ne répond plus.")?;
+            .with_context(|| say!("Le moteur local ne répond plus.", "The local engine stopped answering."))?;
         let status = response.status();
-        let data: Value = response.json().await.context("réponse illisible du moteur")?;
+        let data: Value = response.json().await.with_context(|| say!("réponse illisible du moteur", "unreadable answer from the engine"))?;
         if !status.is_success() {
             let reason = data["error"]["message"].as_str().unwrap_or("raison inconnue");
-            bail!("Le moteur a refusé la requête ({status}) : {reason}");
+            bail!("{}", say!("Le moteur a refusé la requête ({status}) : {reason}", "The engine refused the request ({status}): {reason}"));
         }
         let message = &data["choices"][0]["message"];
         let field = |name: &str| message[name].as_str().map(str::to_owned);

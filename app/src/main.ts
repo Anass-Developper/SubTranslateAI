@@ -300,8 +300,28 @@ function home(): HTMLElement[] {
       ),
       languageSelect(1),
     ),
+    ready && !autostart && !prefs.startupAsked ? startupOffer() : null,
     facts(),
-  ];
+  ].filter((part): part is HTMLElement => part !== null);
+}
+
+function startupOffer(): HTMLElement {
+  const answer = async (enable: boolean): Promise<void> => {
+    if (enable && !(await attempt(api.setAutostart(true)))) return;
+    autostart ||= enable;
+    await savePrefs({ startupAsked: true });
+  };
+  return h(
+    'div',
+    { class: 'notice' },
+    h('p', {}, t('startupAsk')),
+    h(
+      'div',
+      { class: 'row' },
+      h('button', { class: 'primary', onclick: () => void answer(true) }, t('startupYes')),
+      h('button', { onclick: () => void answer(false) }, t('startupNo')),
+    ),
+  );
 }
 
 async function extensionGuide(): Promise<void> {
@@ -500,6 +520,15 @@ function phrasesPage(): HTMLElement[] {
     list,
   ];
 }
+const clock = (ms: number): string => {
+  const [h, m, s] = [ms / 3.6e6, (ms / 6e4) % 60, (ms / 1e3) % 60].map(Math.floor) as [
+    number,
+    number,
+    number,
+  ];
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+};
 function phraseRow(p: Phrase): HTMLElement {
   const read = (code: string, text: string): Node | string =>
     code === 'zh' && p.reading.length ? ruby(p.reading) : text;
@@ -517,6 +546,13 @@ function phraseRow(p: Phrase): HTMLElement {
       'p',
       { class: 'muted' },
       p.title,
+      ' ',
+      p.linked &&
+        h(
+          'button',
+          { class: 'link', onclick: () => void attempt(api.openPhrase(p.id)) },
+          t('watch', { time: clock(p.timeMs) }),
+        ),
       ' ',
       h('button', { class: 'link', onclick: () => void remove() }, t('delete')),
     ),
@@ -769,6 +805,7 @@ async function tick(): Promise<void> {
 async function start(): Promise<void> {
   [prefs, languages] = await Promise.all([api.prefs(), api.languages()]);
   await refresh();
+  autostart = await api.autostart().catch(() => true);
   applyLook();
   render();
   if (model('translate')?.installed) scheduleTry(0);

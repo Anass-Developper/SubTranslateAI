@@ -1,5 +1,6 @@
 //! API locale utilisée par l'extension. N'écoute que sur 127.0.0.1.
 
+use crate::say;
 use crate::asr::{Pace, Segment, Segmenter};
 use crate::store::Phrase;
 use crate::translate::{Cue, Line, MAX_CUES, MAX_TEXT, Priority, Request as Translate};
@@ -23,7 +24,7 @@ type Shared = State<Arc<App>>;
 pub async fn bind(port: u16) -> Result<tokio::net::TcpListener> {
     tokio::net::TcpListener::bind(("127.0.0.1", port))
         .await
-        .with_context(|| format!("Le port {port} est déjà utilisé par un autre programme."))
+        .with_context(|| say!("Le port {port} est déjà utilisé par un autre programme.", "Port {port} is already used by another program."))
 }
 
 pub async fn run(app: Arc<App>, listener: tokio::net::TcpListener) -> Result<()> {

@@ -21,7 +21,7 @@ export interface ServerReply {
   data?: unknown;
 }
 
-export type ServerErrorKind = 'aborted' | 'timeout' | 'offline' | 'setup' | 'server';
+export type ServerErrorKind = 'aborted' | 'timeout' | 'offline' | 'reload' | 'setup' | 'server';
 
 export class ServerClientError extends Error {
   constructor(
@@ -120,7 +120,7 @@ export class ServerClient {
       reply = (await chrome.runtime.sendMessage(message)) as ServerReply | undefined;
     } catch {
       // L'extension vient d'être mise à jour ou rechargée : cette page parle encore à l'ancienne.
-      throw new ServerClientError('Recharge la page', 'offline');
+      throw new ServerClientError('Recharge la page', chrome.runtime?.id ? 'offline' : 'reload');
     } finally {
       signal?.removeEventListener('abort', cancel);
     }
@@ -136,7 +136,10 @@ export class ServerClient {
 }
 
 function classify(message: string): ServerClientError {
-  return new ServerClientError(message, /n'est pas installé/u.test(message) ? 'setup' : 'server');
+  return new ServerClientError(
+    message,
+    /n'est pas installé|is not installed/u.test(message) ? 'setup' : 'server',
+  );
 }
 
 /** Exécuté par le service d'arrière-plan : une page web ne peut pas joindre 127.0.0.1. */

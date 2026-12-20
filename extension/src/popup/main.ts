@@ -23,6 +23,15 @@ let tab: chrome.tabs.Tab | undefined;
 let liveTab: number | undefined;
 let page: PageState | null = null;
 let failure = '';
+/** Version de l'application pour laquelle l'extension a déjà été rechargée, sans succès. */
+let reloadedFor = '';
+const VERSION = chrome.runtime.getManifest().version_name;
+
+/** Chrome garde l'ancienne extension en mémoire quand l'application en installe une nouvelle. */
+async function reload(): Promise<void> {
+  await chrome.storage.local.set({ reloadedFor: health?.version });
+  chrome.runtime.reload();
+}
 
 async function change(patch: Partial<ExtensionSettings>): Promise<void> {
   settings = await updateSettings(patch);
@@ -93,7 +102,6 @@ function render(): void {
           'button',
           {
             type: 'button',
-            class: page?.total ? undefined : 'primary',
             disabled: !health?.canListen,
             onclick: () => void startListening(),
           },
@@ -102,8 +110,15 @@ function render(): void {
     h('small', {}, health && !health.canListen ? t('listenNoModel') : t('listenText')),
   );
 
-  const found =
-    page?.total && !listening
+  const captionsOff = page?.video && !page.reading && !listening;
+  const found = captionsOff
+    ? h(
+        'div',
+        { class: 'found off' },
+        h('strong', {}, t('captionsOff')),
+        h('small', {}, t('captionsOffText')),
+      )
+    : page?.total && !listening
       ? h(
           'div',
           { class: 'found' },
@@ -127,6 +142,18 @@ function render(): void {
       power,
     ),
     ...(notice ? [h('p', { class: 'notice' }, notice)] : []),
+    ...(health && health.version !== VERSION
+      ? [
+          h(
+            'div',
+            { class: 'notice' },
+            reloadedFor === health.version ? t('mismatch') : t('update'),
+            ...(reloadedFor === health.version
+              ? []
+              : [h('button', { type: 'button', onclick: () => void reload() }, t('updateButton'))]),
+          ),
+        ]
+      : []),
     languagePair(
       languages,
       settings.targets,
@@ -189,6 +216,9 @@ async function start(): Promise<void> {
   settings = await loadSettings();
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   ({ liveTab } = (await chrome.storage.session.get('liveTab')) as { liveTab?: number });
+  ({ reloadedFor = '' } = (await chrome.storage.local.get('reloadedFor')) as {
+    reloadedFor?: string;
+  });
   if (tab?.url?.startsWith('https://')) {
     siteActive = await chrome.permissions.contains({ origins: [`${new URL(tab.url).origin}/*`] });
   }

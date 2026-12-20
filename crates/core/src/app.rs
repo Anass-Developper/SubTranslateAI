@@ -1,3 +1,4 @@
+use crate::say;
 use crate::engine::{self, Engine, State};
 use crate::models::{self, Kind, Model};
 use crate::store::Store;
@@ -29,6 +30,8 @@ pub struct Prefs {
     pub idle_minutes: u32,
     pub locale: Option<String>,
     pub theme: Option<String>,
+    /// Le démarrage avec Windows a déjà été proposé sur l'accueil.
+    pub startup_asked: bool,
 }
 
 impl Default for Prefs {
@@ -41,6 +44,7 @@ impl Default for Prefs {
             idle_minutes: 15,
             locale: None,
             theme: None,
+            startup_asked: false,
         }
     }
 }
@@ -105,9 +109,10 @@ pub struct App {
 impl App {
     pub fn open(config: Config) -> Result<Arc<Self>> {
         std::fs::create_dir_all(&config.data_dir)
-            .with_context(|| format!("création de {}", config.data_dir.display()))?;
+            .with_context(|| say!("création de {}", "creating {}", config.data_dir.display()))?;
         let store = Store::open(&config.data_dir.join("subtranslate.db"))?;
         let prefs = store.load::<Prefs>("prefs").unwrap_or_default();
+        say::set_locale(prefs.locale.as_deref());
         let http =
             reqwest::Client::builder().connect_timeout(Duration::from_secs(15)).user_agent("SubTranslateAI").build()?;
         // Le moteur est local : jamais de proxy, même si Windows en impose un.
@@ -136,16 +141,17 @@ impl App {
     pub async fn set_prefs(self: &Arc<Self>, next: Prefs) -> Result<()> {
         for (id, kind) in [(&next.translate_model, Kind::Translate), (&next.listen_model, Kind::Listen)] {
             if models::get(id).is_none_or(|m| m.kind != kind) {
-                bail!("Modèle inconnu : {id}");
+                bail!("{}", say!("Modèle inconnu : {id}", "Unknown model: {id}"));
             }
         }
         let known = next.targets.iter().all(|t| crate::lang::get(t).is_some());
         if next.targets.is_empty() || next.targets.len() > 2 || !known {
-            bail!("Choisis une ou deux langues.");
+            bail!("{}", say!("Choisis une ou deux langues.", "Choose one or two languages."));
         }
         let previous = self.prefs();
         self.store.persist("prefs", &next)?;
         *self.prefs.lock().unwrap() = next.clone();
+        say::set_locale(next.locale.as_deref());
         let moved = previous.models_dir != next.models_dir || previous.idle_minutes != next.idle_minutes;
         if moved || previous.translate_model != next.translate_model {
             self.translator.stop().await;
@@ -168,11 +174,11 @@ impl App {
     }
 
     pub async fn ensure_translator(&self) -> Result<()> {
-        let model = models::get(&self.prefs().translate_model).context("modèle inconnu")?;
+        let model = models::get(&self.prefs().translate_model).with_context(|| say!("modèle inconnu", "unknown model"))?;
         self.translator.ensure(model, &self.models_dir(), self.idle()).await
     }
     pub async fn ensure_listener(&self) -> Result<()> {
-        let model = models::get(&self.prefs().listen_model).context("modèle inconnu")?;
+        let model = models::get(&self.prefs().listen_model).with_context(|| say!("modèle inconnu", "unknown model"))?;
         self.listener.ensure(model, &self.models_dir(), self.idle()).await
     }
 
@@ -206,7 +212,7 @@ impl App {
     }
 
     pub fn start_install(self: &Arc<Self>, id: &str) -> Result<()> {
-        let model = models::get(id).context("modèle inconnu")?;
+        let model = models::get(id).with_context(|| say!("modèle inconnu", "unknown model"))?;
         let mut installs = self.installs.lock().unwrap();
         if installs.get(model.id).is_some_and(|(i, _)| i.error.is_none()) {
             return Ok(());
@@ -251,7 +257,7 @@ impl App {
     }
 
     pub async fn remove_model(&self, id: &str) -> Result<()> {
-        let model = models::get(id).context("modèle inconnu")?;
+        let model = models::get(id).with_context(|| say!("modèle inconnu", "unknown model"))?;
         self.cancel_install(id);
         match model.kind {
             Kind::Translate => self.translator.stop().await,
@@ -261,7 +267,7 @@ impl App {
             let path = self.models_dir().join(file.name);
             for p in [path.with_extension("part"), path] {
                 if p.exists() {
-                    tokio::fs::remove_file(&p).await.with_context(|| format!("suppression de {}", p.display()))?;
+                    tokio::fs::remove_file(&p).await.with_context(|| say!("suppression de {}", "deleting {}", p.display()))?;
                 }
             }
         }

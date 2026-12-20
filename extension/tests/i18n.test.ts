@@ -11,7 +11,7 @@ describe("langue de l'interface", () => {
 
   it('a un message pour chaque panne', () => {
     for (const language of ['fr', 'en'] as const) {
-      for (const kind of ['aborted', 'timeout', 'offline', 'setup', 'server'] as const) {
+      for (const kind of ['aborted', 'timeout', 'offline', 'reload', 'setup', 'server'] as const) {
         expect(translator(language)(errorKey(kind))).toBeTruthy();
       }
     }

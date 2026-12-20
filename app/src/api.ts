@@ -43,6 +43,7 @@ export interface Prefs {
   idleMinutes: number;
   locale: string | null;
   theme: string | null;
+  startupAsked: boolean;
 }
 export interface Line {
   source: string | null;
@@ -62,7 +63,9 @@ export interface Phrase {
   targetLang: string;
   target: string;
   title: string;
+  timeMs: number;
   reading: Ruby[];
+  linked: boolean;
 }
 
 export const api = {
@@ -77,6 +80,7 @@ export const api = {
   processFile: (id: number, path: string, targets: string[], keepSource: boolean) =>
     invoke<FileOutput>('process_file', { id, path, targets, keepSource }),
   phrases: () => invoke<Phrase[]>('list_phrases'),
+  openPhrase: (id: number) => invoke<void>('open_phrase', { id }),
   deletePhrase: (id: number) => invoke<void>('delete_phrase', { id }),
   exportPhrases: (path: string) => invoke<number>('export_phrases', { path }),
   forget: () => invoke<number>('forget_lines'),

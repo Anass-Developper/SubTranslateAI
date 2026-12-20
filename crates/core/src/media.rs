@@ -2,6 +2,7 @@
 //!
 //! Media Foundation fait partie de Windows : aucun décodeur n'est à distribuer.
 
+use crate::say;
 use anyhow::Result;
 use std::path::Path;
 
@@ -32,13 +33,13 @@ pub fn decode(path: &Path, mut block: impl FnMut(&[i16], f32) -> bool) -> Result
         CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
         if let Err(error) = MFStartup(MF_VERSION, MFSTARTUP_LITE) {
             CoUninitialize();
-            return Err(error).context("Le décodeur multimédia de Windows est indisponible.");
+            return Err(error).with_context(|| say!("Le décodeur multimédia de Windows est indisponible.", "The Windows media decoder is unavailable."));
         }
         let _session = Session;
         let reader = MFCreateSourceReaderFromURL(&HSTRING::from(path.as_os_str()), None)
-            .context("Windows ne sait pas ouvrir ce fichier.")?;
+            .with_context(|| say!("Windows ne sait pas ouvrir ce fichier.", "Windows cannot open this file."))?;
         reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
-        reader.SetStreamSelection(AUDIO, true).context("Ce fichier n'a pas de piste audio.")?;
+        reader.SetStreamSelection(AUDIO, true).with_context(|| say!("Ce fichier n'a pas de piste audio.", "This file has no audio track."))?;
         let wanted = MFCreateMediaType()?;
         wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
         wanted.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
@@ -50,7 +51,7 @@ pub fn decode(path: &Path, mut block: impl FnMut(&[i16], f32) -> bool) -> Result
         wanted.SetUINT32(&MF_MT_ALL_SAMPLES_INDEPENDENT, 1)?;
         reader
             .SetCurrentMediaType(AUDIO, None, &wanted)
-            .context("Windows n'a pas de décodeur pour l'audio de ce fichier.")?;
+            .with_context(|| say!("Windows n'a pas de décodeur pour l'audio de ce fichier.", "Windows has no decoder for this file's audio."))?;
         let duration = reader
             .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
             .ok()
@@ -62,7 +63,7 @@ pub fn decode(path: &Path, mut block: impl FnMut(&[i16], f32) -> bool) -> Result
             let (mut flags, mut time, mut sample) = (0u32, 0i64, None);
             reader
                 .ReadSample(AUDIO, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample))
-                .context("Lecture de l'audio interrompue.")?;
+                .with_context(|| say!("Lecture de l'audio interrompue.", "Reading the audio was interrupted."))?;
             if let Some(sample) = sample {
                 // Un trou dans la piste (montage, début décalé) est comblé par du silence,
                 // sinon tous les sous-titres suivants seraient en avance.
@@ -97,7 +98,7 @@ pub fn decode(path: &Path, mut block: impl FnMut(&[i16], f32) -> bool) -> Result
 
 #[cfg(not(windows))]
 pub fn decode(_: &Path, _: impl FnMut(&[i16], f32) -> bool) -> Result<()> {
-    anyhow::bail!("La transcription de fichiers n'est disponible que sous Windows.")
+    anyhow::bail!("{}", say!("La transcription de fichiers n'est disponible que sous Windows.", "File transcription is only available on Windows."))
 }
 
 #[cfg(all(test, windows))]

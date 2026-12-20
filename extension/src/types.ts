@@ -153,6 +153,9 @@ export interface DiagnosticReport {
 /** Ce que la page sait déjà, pour la fenêtre de l'extension. */
 export interface PageState {
   live: boolean;
+  video: boolean;
+  /** Des sous-titres sont affichés par le lecteur. */
+  reading: boolean;
   /** Répliques de la piste trouvée, et celles déjà traduites. */
   total: number;
   translated: number;

@@ -1,7 +1,7 @@
 import type { ServerErrorKind } from '../client/server-client';
 import { createSubtitleAdapter } from '../adapters/factory';
 import type { SubtitleAdapter } from '../adapters/types';
-import { ServerClient } from '../client/server-client';
+import { ServerClient, ServerClientError } from '../client/server-client';
 import { isPlatformEnabled } from '../config';
 import { SubtitlePipeline } from '../core/subtitle-pipeline';
 import { normalizeDetectedText } from '../core/text';
@@ -18,10 +18,12 @@ import type {
 } from '../types';
 import type { Cue } from '../tracks/types';
 import { SubtitleOverlay } from '../ui/overlay';
+import { CaptionsHint } from './captions-hint';
 import { InitialWarmupPause } from './initial-warmup-pause';
 import { LineHistory, readShortcut, seekTarget } from './learning';
 import { NativeSubtitleHider } from './native-subtitle-hider';
 import { SpaNavigationWatcher } from './navigation';
+import { pageAddress } from './page-address';
 import { SubtitlePreloadCoordinator, selectPlaybackVideo } from './subtitle-preload-coordinator';
 
 const EMPTY: SubtitleSnapshot = { text: '', selector: null, candidates: [], capturedAt: 0 };
@@ -31,6 +33,8 @@ const FOLLOW_MS = 250;
 /** Le lecteur redemande parfois la piste : on ne conclut qu'après ce délai. */
 const EMPTY_TRACK_MS = 3_000;
 const EMPTY_NOTICE_MS = 9_000;
+/** Un silence plus long que cela veut sans doute dire que les sous-titres sont coupés. */
+const READING_MS = 60_000;
 
 interface Displayed {
   text: string;
@@ -54,6 +58,10 @@ export class ContentController {
   private timeline = false;
   private emptyTimer: ReturnType<typeof setTimeout> | null = null;
   private emptyExplained = false;
+  private captionAt = 0;
+  private readonly captionsHint = new CaptionsHint(() => {
+    if (!this.emptyExplained) this.overlay.notify('captionsHint', EMPTY_NOTICE_MS);
+  });
   private liveStartMs: number | null = null;
   private serverReachable: boolean | null = null;
   private lastError: string | null = null;
@@ -108,7 +116,12 @@ export class ContentController {
       if (this.isEnabled())
         this.overlay.follow(selectPlaybackVideo(document)?.getBoundingClientRect() ?? null);
     };
-    setInterval(follow, FOLLOW_MS);
+    setInterval(() => {
+      follow();
+      if (!this.isEnabled() || this.live) return;
+      const video = selectPlaybackVideo(document);
+      this.captionsHint.tick(this.adapter.platform, video, this.isReading(), FOLLOW_MS);
+    }, FOLLOW_MS);
     window.addEventListener('scroll', follow, { passive: true });
     window.addEventListener('resize', follow);
     window.addEventListener('message', this.onBridge);
@@ -123,7 +136,9 @@ export class ContentController {
   ): boolean => {
     if (message.type === 'PING') {
       const { total, translated } = this.preload.getStatus();
-      reply({ live: this.live, total, translated } satisfies PageState);
+      const video = selectPlaybackVideo(document) !== null;
+      const reading = this.isReading();
+      reply({ live: this.live, video, reading, total, translated } satisfies PageState);
     } else if (message.type === 'GET_DIAGNOSTICS') reply(this.getDiagnostics());
     else if (message.type === 'LIVE_EVENT') this.onLive(message.event);
     return false;
@@ -244,16 +259,21 @@ export class ContentController {
         targetLang: to[0],
         target: to[1],
         title: document.title.slice(0, 200),
-        url: window.location.origin + window.location.pathname,
+        url: pageAddress(window.location),
         timeMs: Math.round(shown.startMs),
       });
       this.overlay.notify('saved');
-    } catch {
-      this.overlay.setErrorStatus('offline');
+    } catch (error) {
+      this.overlay.setErrorStatus(error instanceof ServerClientError ? error.kind : 'server');
     }
   }
 
   // --------------------------------------------------------------------- Suivi
+
+  /** Le lecteur affiche des sous-titres, ou en affichait il y a peu. */
+  private isReading(): boolean {
+    return this.timeline || Date.now() - this.captionAt < READING_MS;
+  }
 
   private isEnabled(): boolean {
     return isPlatformEnabled(this.settings, this.adapter.platform);
@@ -291,7 +311,10 @@ export class ContentController {
 
   private handleSnapshot(snapshot: SubtitleSnapshot): void {
     this.snapshot = snapshot;
-    if (snapshot.text) this.history.add(this.currentMs());
+    if (snapshot.text) {
+      this.captionAt = Date.now();
+      this.history.add(this.currentMs());
+    }
     if (!this.preload.observe(snapshot.text)) {
       this.timeline = false;
       this.pipeline.observe(snapshot.text);
@@ -310,6 +333,8 @@ export class ContentController {
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
     this.emptyTimer = null;
     this.emptyExplained = false;
+    this.captionAt = 0;
+    this.captionsHint.reset();
     this.adapter = createSubtitleAdapter();
     this.preload.reset(this.adapter.platform);
     this.snapshot = EMPTY;

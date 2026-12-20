@@ -1,5 +1,6 @@
 //! Traduction des répliques : cache, contexte, contrôle qualité, parallélisme.
 
+use crate::say;
 use crate::{App, lang, prompt, romanize, store, text};
 use anyhow::Result;
 use futures_util::future::join_all;
@@ -190,6 +191,6 @@ impl App {
         }
         fallback
             .map(|f| (f, false))
-            .ok_or_else(|| anyhow::anyhow!("Le modèle n'a rien renvoyé pour cette réplique."))
+            .ok_or_else(|| anyhow::anyhow!("{}", say!("Le modèle n'a rien renvoyé pour cette réplique.", "The model returned nothing for this line.")))
     }
 }

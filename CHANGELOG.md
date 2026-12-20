@@ -2,7 +2,7 @@
 
 All notable user-facing changes are documented here.
 
-## [2.0.0-alpha.1] - Unreleased
+## [2.0.0-alpha.2] - Unreleased
 
 Everything was rewritten: the app and engine in Rust, the extension, the design and the logo.
 
@@ -14,6 +14,9 @@ Everything was rewritten: the app and engine in Rust, the extension, the design 
 - 44 languages, in any pair, instead of French and Chinese only.
 - Replay, next line, save a line, pinyin, and export to Anki.
 - Subtitles follow the video instead of the window.
+- The extension says when the player's subtitles are off, and when it needs to be reloaded after an update.
+- Saved lines link back to the right moment on YouTube and Bilibili, and to the page elsewhere.
+- The home page offers to start the app with Windows. Engine messages and the tray menu follow the app's language.
 - Settings and saved translations from version 1 are not imported, and the app does not update itself yet.
 
 ## [1.2.0]
