@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "SubTranslateAI"
+  },
+  "appDescription": {
+    "message": "Bilingual subtitles translated on your own PC, even for videos that have none."
+  },
+  "toggleCommand": {
+    "message": "Turn subtitles on or off"
+  }
+}

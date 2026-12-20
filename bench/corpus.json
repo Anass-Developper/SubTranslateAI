@@ -1,0 +1,279 @@
+{
+ "description": "Corpus original du projet : 16 dialogues + 10 exemples synthétiques croisés.",
+ "samples": [
+  {
+   "id": "fr-register-1",
+   "category": "registre familier",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Tu peux baisser d'un ton ? Les enfants dorment.",
+   "previousLines": [],
+   "reference": "你能小声点吗？孩子们在睡觉。"
+  },
+  {
+   "id": "fr-idiom-1",
+   "category": "idiome",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Ça fait trois nuits que je n'ai pas fermé l'œil.",
+   "previousLines": [],
+   "reference": "我已经三天没合眼了。"
+  },
+  {
+   "id": "fr-formal-1",
+   "category": "vouvoiement",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Vous auriez pu prévenir avant de débarquer chez moi.",
+   "previousLines": [],
+   "reference": "您来我家之前本可以先说一声。"
+  },
+  {
+   "id": "fr-anger-1",
+   "category": "colère",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Lâche-moi, espèce de malade !",
+   "previousLines": [],
+   "reference": "放开我，你这个疯子！"
+  },
+  {
+   "id": "fr-context-1",
+   "category": "pronom en contexte",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Elle dit qu'elle ne reviendra pas.",
+   "previousLines": [
+    "Léa a appelé pendant ton absence."
+   ],
+   "reference": "她说她不会回来了。"
+  },
+  {
+   "id": "fr-colloquial-1",
+   "category": "oralité",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "C'est pas gagné, mais on a connu pire.",
+   "previousLines": [],
+   "reference": "还没成呢，不过更糟的情况我们也经历过。"
+  },
+  {
+   "id": "fr-warning-1",
+   "category": "avertissement",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Ne touche surtout pas au bouton rouge.",
+   "previousLines": [],
+   "reference": "千万别碰那个红色按钮。"
+  },
+  {
+   "id": "fr-nuance-1",
+   "category": "reproche",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Je te l'avais bien dit : cette porte ne mène nulle part.",
+   "previousLines": [],
+   "reference": "我早就告诉过你了：这扇门哪儿也通不了。"
+  },
+  {
+   "id": "zh-colloquial-1",
+   "category": "oralité",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "你少来这套，我不会再上当了。",
+   "previousLines": [],
+   "reference": "Arrête ton numéro, je ne me ferai plus avoir."
+  },
+  {
+   "id": "zh-inference-1",
+   "category": "déduction",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "门没锁，他肯定还在里面。",
+   "previousLines": [],
+   "reference": "La porte n'est pas verrouillée, il est sûrement encore à l'intérieur."
+  },
+  {
+   "id": "zh-formal-1",
+   "category": "politesse",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "您先坐，我去给您倒杯茶。",
+   "previousLines": [],
+   "reference": "Asseyez-vous, je vais vous servir une tasse de thé."
+  },
+  {
+   "id": "zh-regret-1",
+   "category": "regret",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "都怪我，要是我早点告诉你就好了。",
+   "previousLines": [],
+   "reference": "Tout est de ma faute. Si seulement je te l'avais dit plus tôt."
+  },
+  {
+   "id": "zh-urgency-1",
+   "category": "urgence",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "别磨蹭了，火车还有十分钟就开。",
+   "previousLines": [],
+   "reference": "Dépêche-toi, le train part dans dix minutes."
+  },
+  {
+   "id": "zh-context-1",
+   "category": "pronom en contexte",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "她为什么要这么做？",
+   "previousLines": [
+    "小林把钥匙藏在厨房里了。"
+   ],
+   "reference": "Pourquoi a-t-elle fait ça ?"
+  },
+  {
+   "id": "zh-nuance-1",
+   "category": "nuance",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "这事儿没你想得那么简单。",
+   "previousLines": [],
+   "reference": "Ce n'est pas aussi simple que tu le penses."
+  },
+  {
+   "id": "zh-emotion-1",
+   "category": "émotion",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "我不是不相信你，我只是需要一点时间。",
+   "previousLines": [],
+   "reference": "Ce n'est pas que je ne te crois pas, j'ai juste besoin d'un peu de temps."
+  },
+  {
+   "id": "politeness-window-fr",
+   "category": "politeness",
+   "sourceLanguage": "en",
+   "targetLanguage": "fr",
+   "source": "Could you close the window, please?",
+   "previousLines": [],
+   "reference": "Pourriez-vous fermer la fenêtre, s’il vous plaît ?"
+  },
+  {
+   "id": "politeness-window-zh",
+   "category": "politeness",
+   "sourceLanguage": "en",
+   "targetLanguage": "zh",
+   "source": "Could you close the window, please?",
+   "previousLines": [],
+   "reference": "请您把窗户关上，好吗？"
+  },
+  {
+   "id": "negation-message-zh",
+   "category": "negation",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Je n’ai pas encore reçu ton message.",
+   "previousLines": [],
+   "reference": "我还没有收到你的消息。"
+  },
+  {
+   "id": "question-availability-fr",
+   "category": "context",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "你明天有空吗？",
+   "previousLines": [],
+   "reference": "Es-tu libre demain ?"
+  },
+  {
+   "id": "reported-negation-train-fr",
+   "category": "negation",
+   "sourceLanguage": "en",
+   "targetLanguage": "fr",
+   "source": "I thought you said the train was not late.",
+   "previousLines": [],
+   "reference": "Je pensais que tu avais dit que le train n’était pas en retard."
+  },
+  {
+   "id": "reported-negation-train-zh",
+   "category": "negation",
+   "sourceLanguage": "en",
+   "targetLanguage": "zh",
+   "source": "I thought you said the train was not late.",
+   "previousLines": [],
+   "reference": "我以为你说火车没有晚点。"
+  },
+  {
+   "id": "idiom-agreement-zh",
+   "category": "idiom",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Ça marche, on se retrouve devant la gare.",
+   "previousLines": [],
+   "reference": "好，就这么定了，我们在火车站前面见。"
+  },
+  {
+   "id": "reassurance-return-fr",
+   "category": "context",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "别担心，我马上回来。",
+   "previousLines": [],
+   "reference": "Ne t’inquiète pas, je reviens tout de suite."
+  },
+  {
+   "id": "context-financial-bank-fr",
+   "category": "context",
+   "sourceLanguage": "en",
+   "targetLanguage": "fr",
+   "source": "She left the bank before noon.",
+   "previousLines": [],
+   "reference": "Elle a quitté la banque avant midi."
+  },
+  {
+   "id": "context-financial-bank-zh",
+   "category": "context",
+   "sourceLanguage": "en",
+   "targetLanguage": "zh",
+   "source": "She left the bank before noon.",
+   "previousLines": [],
+   "reference": "她中午前离开了银行。"
+  },
+  {
+   "id": "politeness-wait-zh",
+   "category": "politeness",
+   "sourceLanguage": "fr",
+   "targetLanguage": "zh",
+   "source": "Vous pouvez patienter un instant ?",
+   "previousLines": [],
+   "reference": "您可以稍等一下吗？"
+  },
+  {
+   "id": "emphatic-negation-spicy-fr",
+   "category": "negation",
+   "sourceLanguage": "zh",
+   "targetLanguage": "fr",
+   "source": "这道菜一点儿也不辣。",
+   "previousLines": [],
+   "reference": "Ce plat n’est pas du tout épicé."
+  },
+  {
+   "id": "reported-future-call-fr",
+   "category": "context",
+   "sourceLanguage": "en",
+   "targetLanguage": "fr",
+   "source": "He said he would call after the meeting.",
+   "previousLines": [],
+   "reference": "Il a dit qu’il appellerait après la réunion."
+  },
+  {
+   "id": "reported-future-call-zh",
+   "category": "context",
+   "sourceLanguage": "en",
+   "targetLanguage": "zh",
+   "source": "He said he would call after the meeting.",
+   "previousLines": [],
+   "reference": "他说他会在会议结束后打电话。"
+  }
+ ]
+}

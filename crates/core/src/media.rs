@@ -1,0 +1,123 @@
+//! Décode la piste audio d'un fichier vidéo ou audio en 16 kHz mono.
+//!
+//! Media Foundation fait partie de Windows : aucun décodeur n'est à distribuer.
+
+use anyhow::Result;
+use std::path::Path;
+
+pub const EXTENSIONS: &[&str] =
+    &["mp4", "m4v", "mkv", "webm", "mov", "avi", "wmv", "ts", "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma"];
+
+/// Appelle `block` avec chaque bloc décodé et l'avancement (0 à 1). `block` renvoie
+/// `false` pour arrêter.
+#[cfg(windows)]
+pub fn decode(path: &Path, mut block: impl FnMut(&[i16], f32) -> bool) -> Result<()> {
+    use anyhow::Context;
+    use windows::Win32::Media::MediaFoundation::*;
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+    use windows::core::HSTRING;
+
+    struct Session;
+    impl Drop for Session {
+        fn drop(&mut self) {
+            unsafe {
+                MFShutdown().ok();
+                CoUninitialize();
+            }
+        }
+    }
+
+    const AUDIO: u32 = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
+    unsafe {
+        CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
+        if let Err(error) = MFStartup(MF_VERSION, MFSTARTUP_LITE) {
+            CoUninitialize();
+            return Err(error).context("Le décodeur multimédia de Windows est indisponible.");
+        }
+        let _session = Session;
+        let reader = MFCreateSourceReaderFromURL(&HSTRING::from(path.as_os_str()), None)
+            .context("Windows ne sait pas ouvrir ce fichier.")?;
+        reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
+        reader.SetStreamSelection(AUDIO, true).context("Ce fichier n'a pas de piste audio.")?;
+        let wanted = MFCreateMediaType()?;
+        wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
+        wanted.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
+        wanted.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)?;
+        wanted.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 1)?;
+        wanted.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, crate::asr::RATE as u32)?;
+        wanted.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, 2)?;
+        wanted.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, crate::asr::RATE as u32 * 2)?;
+        wanted.SetUINT32(&MF_MT_ALL_SAMPLES_INDEPENDENT, 1)?;
+        reader
+            .SetCurrentMediaType(AUDIO, None, &wanted)
+            .context("Windows n'a pas de décodeur pour l'audio de ce fichier.")?;
+        let duration = reader
+            .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
+            .ok()
+            .and_then(|v| u64::try_from(&v).ok())
+            .unwrap_or(0);
+
+        let mut written = 0usize;
+        loop {
+            let (mut flags, mut time, mut sample) = (0u32, 0i64, None);
+            reader
+                .ReadSample(AUDIO, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample))
+                .context("Lecture de l'audio interrompue.")?;
+            if let Some(sample) = sample {
+                // Un trou dans la piste (montage, début décalé) est comblé par du silence,
+                // sinon tous les sous-titres suivants seraient en avance.
+                let expected = (time.max(0) as u64 * crate::asr::RATE as u64 / 10_000_000) as usize;
+                if expected > written + crate::asr::RATE / 10 {
+                    let gap = vec![0i16; expected - written];
+                    written = expected;
+                    if !block(&gap, 0.0) {
+                        return Ok(());
+                    }
+                }
+                let buffer = sample.ConvertToContiguousBuffer()?;
+                let (mut data, mut length) = (std::ptr::null_mut(), 0);
+                buffer.Lock(&mut data, None, Some(&mut length))?;
+                let samples: Vec<i16> = std::slice::from_raw_parts(data, length as usize)
+                    .chunks_exact(2)
+                    .map(|b| i16::from_le_bytes([b[0], b[1]]))
+                    .collect();
+                buffer.Unlock()?;
+                written += samples.len();
+                let progress = if duration > 0 { (time as f32 / duration as f32).clamp(0.0, 1.0) } else { 0.0 };
+                if !block(&samples, progress) {
+                    return Ok(());
+                }
+            }
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                return Ok(());
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn decode(_: &Path, _: impl FnMut(&[i16], f32) -> bool) -> Result<()> {
+    anyhow::bail!("La transcription de fichiers n'est disponible que sous Windows.")
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_and_rejects() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("é 你.wav");
+        std::fs::write(&path, crate::asr::wav(&vec![1000i16; 32_000])).unwrap();
+        let mut total = 0;
+        decode(&path, |s, _| {
+            total += s.len();
+            true
+        })
+        .unwrap();
+        assert_eq!(total, 32_000);
+        let text = dir.path().join("x.mp4");
+        std::fs::write(&text, "pas une vidéo").unwrap();
+        assert!(decode(&text, |_, _| true).is_err());
+    }
+}

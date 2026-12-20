@@ -1,43 +1,33 @@
-# SubTranslateAI — guide français
+# SubTranslateAI
 
-SubTranslateAI affiche des sous-titres français, chinois, ou les deux, à partir d'une piste française, chinoise ou anglaise. La traduction est exécutée localement par Hy-MT2 avec Ollama : aucune clé API ni abonnement n'est nécessaire.
+SubTranslateAI affiche une ou deux langues sous la vidéo que tu regardes : la première en jaune, la deuxième en cyan. Si la vidéo n'a pas de sous-titres, il l'écoute et les écrit. Tout se passe sur ton PC, sans compte, sans clé et sans abonnement.
 
-[Essayez la démo interactive](https://subtranslateai-demo.wiry-moss-4879.chatgpt.site/) sans installation, ou
-téléchargez [la démo HTML](demo/index.html) pour l’ouvrir hors connexion. Les sous-titres de cette démo
-sont préparés à l’avance.
+## Installer
 
-## Installation
+Il faut Windows 10 ou 11, Chrome ou Edge, et environ 3 Go libres. Une carte graphique avec 4 Go de mémoire ou plus est conseillée. Sans elle, la traduction marche, mais lentement.
 
-1. Téléchargez la dernière version depuis les [releases officielles](https://github.com/Anass-Developper/SubTranslateAI-Releases/releases/latest).
-2. Lancez SubTranslateAI puis cliquez sur **Tout installer**. L'application installe Ollama et télécharge environ 4,6 Go pour le modèle.
-3. Dans Chrome ou Edge, ouvrez la page des extensions, activez le **Mode développeur**, cliquez sur **Charger l'extension non empaquetée** et choisissez le dossier indiqué dans l'application.
-4. Ouvrez une vidéo compatible, activez ses sous-titres d'origine, puis réglez SubTranslateAI depuis son icône dans la barre d'extensions.
+1. Lance l'installateur. Windows peut prévenir qu'il n'est pas signé.
+2. Dans l'application, télécharge le modèle de traduction, et celui d'écoute si tu le veux.
+3. Ouvre `chrome://extensions`, active **Mode développeur**, clique **Charger l'extension non empaquetée** et choisis le dossier indiqué par l'application.
 
-Le premier sous-titre peut prendre plus de temps, le temps de charger le modèle en mémoire. Une carte graphique récente avec environ 8 Go de VRAM est recommandée.
+## Utiliser
 
-## Sites pris en charge
+Laisse l'application ouverte, elle reste dans la zone de notification. Active les sous-titres de la vidéo : la traduction les remplace.
 
-L’extension a des adaptateurs pour YouTube, Netflix, Prime Video, Canal+, Apple TV et Bilibili.
-Les tests automatiques utilisent des exemples synthétiques de ces six lecteurs, pas des comptes
-en direct. Pour un autre site HTTPS, essayez l’activation pour ce site dans le menu de
-l’extension, puis activez les sous-titres du lecteur. Le mode générique peut lire une piste HTML5
-compatible, mais ne transcrit pas l’audio et ne lit pas les sous-titres incrustés dans l’image.
-Si un lecteur ne fonctionne pas, indiquez le site et le type de piste dans un rapport de bug.
+Pas de sous-titres ? Clique sur l'icône de l'extension, puis **Écouter cette vidéo**.
 
-## Traduction locale de fichiers SRT
+| Touche | Action |
+| --- | --- |
+| Alt+R | Réécouter la réplique, deux fois pour la précédente |
+| Alt+N | Réplique suivante |
+| Alt+S | Garder la réplique dans Phrases |
+| Alt+P | Afficher ou masquer le pinyin |
+| Alt+Maj+S | Activer ou couper les sous-titres |
 
-La [commande SRT bêta](SRT-EXPORT.md), fournie dans le dépôt source, traduit une piste
-vers le français ou le chinois simplifié sans en modifier les timecodes. Pas besoin d’extension
-de navigateur pour cette commande.
+Pour un fichier vidéo, audio ou de sous-titres, dépose-le dans la page **Fichiers**. Le résultat est écrit à côté de l'original, sans jamais le remplacer.
 
-## Confidentialité
+## Si rien ne s'affiche
 
-Dans l'application officielle, les sous-titres restent sur l'ordinateur et circulent uniquement entre l'extension, le serveur local et Ollama via `127.0.0.1`. Il n'y a ni télémétrie, ni publicité, ni compte obligatoire.
-
-## Limites actuelles
-
-- Il faut une piste de sous-titres existante : l'audio n'est pas encore transcrit.
-- L'installateur Windows n'est pas encore signé et SmartScreen peut afficher un avertissement.
-- Une exécution uniquement sur processeur est possible mais souvent trop lente pour du direct.
-
-Pour contribuer, consultez [CONTRIBUTING.md](../CONTRIBUTING.md). Pour signaler une faille, utilisez exclusivement le formulaire privé décrit dans [SECURITY.md](../SECURITY.md).
+- **« Ouvre SubTranslateAI »** : l'application est fermée.
+- **Un autre site** : clique sur l'icône de l'extension, puis active ce site.
+- **Traduction lente** : choisis Hy-MT3 1.8B dans Réglages, ou ferme ce qui occupe la carte graphique.

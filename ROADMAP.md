@@ -1,20 +1,16 @@
 # Roadmap
 
-This roadmap communicates direction, not guaranteed release dates.
+Directions, not dates.
 
-## Near term
+## Next
 
-- publish the extension through the Chrome Web Store and Microsoft Edge Add-ons;
-- add compatibility fixtures for supported video platforms;
-- sign Windows installers when sustainable;
-- improve first-run hardware guidance and performance estimates;
-- build a reproducible, legally shareable FR/ZH/EN subtitle evaluation set.
+- publish the extension in the Chrome Web Store and Microsoft Edge Add-ons;
+- sign the Windows installer, and let the app update itself;
+- check every supported site with a real account, especially Netflix line navigation;
+- test more graphics cards, and computers without one.
 
 ## Later
 
-- optional local speech-to-text when no subtitle track exists;
-- additional languages after measurable quality evaluation;
-- easier contributor tooling for new website adapters;
-- accessibility and keyboard-navigation improvements.
-
-Requests are welcome, but privacy, subtitle synchronization and translation quality take priority over feature count.
+- a larger translation bench made of freely licensed dialogue;
+- words to learn, on top of whole lines;
+- macOS and Linux.

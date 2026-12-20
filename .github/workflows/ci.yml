@@ -18,22 +18,15 @@ jobs:
   verify:
     name: Test, lint and build
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
-      - name: Check out source
-        uses: actions/checkout@v5
-
-      - name: Use Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
-
-      - name: Verify project
-        run: npm run check
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      # L'application embarque le moteur : il faut l'avoir pour la compiler.
+      - run: npm run engine
+      - run: npm run check

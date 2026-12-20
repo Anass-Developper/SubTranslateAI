@@ -2,7 +2,19 @@
 
 All notable user-facing changes are documented here.
 
-## [Unreleased]
+## [2.0.0-alpha.1] - Unreleased
+
+Everything was rewritten: the app and engine in Rust, the extension, the design and the logo.
+
+- Ollama is no longer needed. The engine is included and works with NVIDIA, AMD and Intel graphics cards.
+- New translation models: Hy-MT3 1.8B by default, Hy-MT3 7B for better quality.
+- Subtitles are translated ahead and follow the video clock. YouTube automatic captions are rebuilt into full sentences first.
+- Videos without subtitles can be listened to and subtitled live.
+- Video, audio and subtitle files can be turned into bilingual subtitle files.
+- 44 languages, in any pair, instead of French and Chinese only.
+- Replay, next line, save a line, pinyin, and export to Anki.
+- Subtitles follow the video instead of the window.
+- Settings and saved translations from version 1 are not imported, and the app does not update itself yet.
 
 ## [1.2.0]
 

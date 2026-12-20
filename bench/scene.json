@@ -1,0 +1,30 @@
+{
+  "description": "Scène originale écrite pour ce projet : dialogue suivi, noms propres, tutoiement/vouvoiement, sigles, répliques très courtes.",
+  "language": "en",
+  "cues": [
+    "Maya, wait! You forgot your keys.",
+    "Keep them. I won't be needing them anymore.",
+    "What's that supposed to mean?",
+    "It means I'm leaving. Tonight.",
+    "You can't just walk out like that.",
+    "Watch me.",
+    "Is this about the job in Lyon?",
+    "It's not about the job, Tom. It never was.",
+    "Then tell me what I did wrong.",
+    "Nothing. That's the problem. You never do anything.",
+    "That's not fair, and you know it.",
+    "Good evening, sir. Do you have a reservation?",
+    "Yes, under the name Delcourt. Table for two.",
+    "I'm afraid we gave your table away ten minutes ago.",
+    "You've got to be kidding me.",
+    "Agent Reyes, FBI. Nobody leaves this room.",
+    "She's bluffing. Look at her hands.",
+    "Drop it. I'm not going to ask twice.",
+    "All right, all right! Take it easy.",
+    "Where's the money?",
+    "Long gone. You're three days late.",
+    "I should have known better than to trust you.",
+    "For what it's worth, I'm sorry.",
+    "Save it for the judge."
+  ]
+}

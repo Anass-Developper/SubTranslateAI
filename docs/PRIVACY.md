@@ -1,23 +1,24 @@
 # Privacy
 
-The official SubTranslateAI Windows app is designed for local processing.
+Subtitles, audio, files and saved lines are processed on your computer. SubTranslateAI has no account, analytics, advertising or telemetry.
 
-## Data flow
+## What stays on your computer
 
-- Subtitle text is sent by the browser extension to the local service at `127.0.0.1`.
-- The local service sends it to Ollama at a localhost endpoint.
-- Translations and cache metadata may be stored locally in SQLite to avoid repeated work.
-- SubTranslateAI does not include analytics, advertising or telemetry.
-- A diagnostic report leaves the computer only when the user explicitly copies and shares it.
+- The extension talks only to the app, at `127.0.0.1:47841`. The app refuses requests from websites, from other extensions and from other computers.
+- Tab audio is captured only after you choose **Listen to this video**. It is not written to disk.
+- Translations, saved lines (with the video title and address) and settings are kept in a local database. You can clear translations and delete saved lines in the app.
 
-The installer needs internet access to download Ollama, the Hy-MT2 model and application updates. GitHub and the relevant model distribution services will receive normal network metadata such as the requesting IP address during those downloads.
+## What uses the internet
 
-## Local files
-
-The desktop application stores its settings, extension copy, local cache and diagnostic state under its application-data directory. Uninstalling the application may intentionally keep user data so an update or reinstall does not lose settings.
+- Downloading a model contacts Hugging Face, which sees your IP address like any website you visit.
+- Nothing else. The app works offline once the models are installed.
 
 ## Browser permissions
 
-The extension requests localhost access for translation. Supported video websites are handled by content scripts. Additional website access is optional and must be granted by the user through the browser.
-
-Review the source and [security policy](../SECURITY.md) before using SubTranslateAI in a sensitive environment.
+| Permission | Why |
+| --- | --- |
+| Video sites listed in the manifest | read their subtitles and show the translation |
+| Other HTTPS sites (optional) | only the ones you enable |
+| `tabCapture`, `offscreen` | listen to the tab you choose |
+| `activeTab`, `scripting` | show subtitles in that tab |
+| `storage` | remember your settings |

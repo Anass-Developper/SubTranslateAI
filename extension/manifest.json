@@ -1,0 +1,86 @@
+{
+  "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkJ1NelxGikUu4q9MAuFrdGoz6TjCUu+JGqmfb2H+AZ3W0iG4UCdeHqIfaWkjOab5Spzg7vNyl/KtaCs/rTUNhlBSIL7HZM3pJmdy/nfHxfKv5PK19+2XZrKqhw5rgfd3eVAlzHz3Li3nIepkp68n7v1HmfX9asjHoYB5mFDX60+IA/zevto4nmm4I9WqbkFVHkkxcXd4NM2QRyz/NXPif3Kv9Adw5zZiEYk+j99Yoh4gOj9kaOLXowhHs26f8sGMgthqBv469LC5/EVp5EN66+wGSQic7MeCGw20ZfbepktUrk0LTvDpS/XdLpht3yUJlX73q3uW3E9HpNp0tpd3xQIDAQAB",
+  "name": "__MSG_appName__",
+  "description": "__MSG_appDescription__",
+  "default_locale": "en",
+  "version": "2.0.0",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage", "activeTab", "scripting", "tabCapture", "offscreen"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "SubTranslateAI",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html",
+  "commands": {
+    "toggle-subtitles": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "__MSG_toggleCommand__"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtube.com/*",
+        "https://www.netflix.com/*",
+        "https://netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://primevideo.com/*",
+        "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.fr/gp/video/*",
+        "https://www.canalplus.com/*",
+        "https://tv.apple.com/*",
+        "https://www.paramountplus.com/*",
+        "https://*.bilibili.com/*",
+        "https://bilibili.com/*",
+        "https://*.bilibili.tv/*",
+        "https://bilibili.tv/*"
+      ],
+      "js": ["page-bridge.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtube.com/*",
+        "https://www.netflix.com/*",
+        "https://netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://primevideo.com/*",
+        "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.fr/gp/video/*",
+        "https://www.canalplus.com/*",
+        "https://tv.apple.com/*",
+        "https://www.paramountplus.com/*",
+        "https://*.bilibili.com/*",
+        "https://bilibili.com/*",
+        "https://*.bilibili.tv/*",
+        "https://bilibili.tv/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "version_name": "2.0.0-alpha.1"
+}

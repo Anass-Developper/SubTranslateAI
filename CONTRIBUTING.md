@@ -11,21 +11,17 @@ Thanks for helping make local bilingual subtitles more reliable.
 
 ## Development setup
 
-You need Node.js 20.18 or newer, npm 10.8 or newer, and Ollama for live translation tests.
+You need Rust, Node.js 22 or newer and the Microsoft C++ build tools.
 
 ```powershell
 git clone https://github.com/Anass-Developper/SubTranslateAI.git
 cd SubTranslateAI
 npm ci
-Copy-Item .env.example apps/local-server/.env
+npm run engine
 npm run check
 ```
 
-Unit tests do not require a running Ollama instance. For a live test, install the model with:
-
-```powershell
-ollama pull hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M
-```
+Tests need neither a model nor a graphics card. For a live test, start the app, download a model, then load `extension/dist` in `chrome://extensions`.
 
 ## Pull requests
 

@@ -19,6 +19,6 @@ You should receive an acknowledgement within seven days. Please allow a reasonab
 
 ## Security boundaries
 
-The official desktop application runs its translation service on `127.0.0.1` and restricts Ollama to a localhost HTTP endpoint. It does not intentionally expose a network service to other computers. Browser pages from external origins are rejected by the local API.
+The app listens on `127.0.0.1` only. It accepts requests from its own extension and from local programs, and rejects websites, other extensions and unexpected host names. The translation engine runs as a separate local process protected by a random key.
 
 Only download installers from the official [release repository](https://github.com/Anass-Developper/SubTranslateAI-Releases/releases). The Windows installer is not code-signed yet, so Windows may show a SmartScreen warning.

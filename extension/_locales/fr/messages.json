@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "SubTranslateAI"
+  },
+  "appDescription": {
+    "message": "Sous-titres bilingues traduits sur ton PC, même pour les vidéos qui n'en ont pas."
+  },
+  "toggleCommand": {
+    "message": "Activer ou couper les sous-titres"
+  }
+}

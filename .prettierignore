@@ -1,9 +1,6 @@
 node_modules
 dist
-coverage
-release
-*.tsbuildinfo
-*.sqlite
-*.sqlite3
-*.db
+target
+app/src-tauri
 package-lock.json
+bench/*.json

@@ -1,17 +1,28 @@
 # Third-party notices
 
-SubTranslateAI installs or interoperates with third-party software that is not part of this repository.
+## Included with the app
 
-## Hy-MT2-7B-GGUF
+**llama.cpp** (build b13546), <https://github.com/ggml-org/llama.cpp>. MIT License.
 
-The default model is `hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M`. It is downloaded separately through Ollama and is distributed under the Apache License 2.0 by its respective authors. Review the model card and license before redistributing model files.
+> Copyright (c) 2023-2026 The ggml authors
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## Ollama
+**LLVM OpenMP runtime**: Apache License 2.0 with LLVM Exceptions. Its text is in `engine/LICENSE-LLVM-OpenMP`.
 
-Ollama is downloaded separately from its official distribution channel. Ollama is licensed by its authors under the MIT License.
+**Atkinson Hyperlegible Next**, Braille Institute of America: SIL Open Font License 1.1.
 
-## JavaScript dependencies
+Rust and JavaScript packages keep their own licenses. They are listed in `Cargo.lock` and `package-lock.json`.
 
-The npm dependencies listed in `package-lock.json` retain their respective copyright notices and licenses. Run `npm query ":root > *"` to inspect the direct dependency set and use your preferred software-composition-analysis tool before redistribution.
+## Downloaded on request
 
-The names and marks of third-party projects and streaming services belong to their respective owners. Their mention does not imply endorsement or affiliation.
+| Model | Authors | License |
+| --- | --- | --- |
+| [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) and [7B](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) | Tencent | Apache 2.0 |
+| [Qwen3-ASR 0.6B](https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF) and [1.7B](https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF) | Qwen, converted by ggml-org | Apache 2.0 |
+
+Names of video services belong to their owners and do not imply any affiliation.
