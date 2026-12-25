@@ -7,7 +7,7 @@ vraie traduction.
 
 - macOS 13.3 ou plus récent. Une puce Apple (M1 ou plus) est conseillée : la traduction passe par la
   carte graphique. Sur un Mac Intel, le moteur est compilé pendant l'installation (`brew install
-  cmake`) et n'utilise que le processeur. Ce cas n'a pas été essayé.
+cmake`) et n'utilise que le processeur. Ce cas n'a pas été essayé.
 - Environ 6 Go libres pour compiler, dont 1,4 Go pour le modèle de traduction.
 - Google Chrome. Safari n'est pas pris en charge.
 
@@ -51,6 +51,12 @@ Dans l'application, télécharge le modèle de traduction proposé (Hy-MT3 1.8B)
 
 Regarde d'abord la liste du lecteur : certaines séries, dont Harry Potter, ont déjà le chinois
 officiel, meilleur qu'une traduction automatique. Le logiciel sert alors à afficher deux langues.
+
+## Sur Paramount+
+
+Mêmes étapes. MobLand, vérifié le 25 décembre 2026, n'a que l'anglais et le français : choisis
+**British English** dans le menu des sous-titres du lecteur (icône en haut à droite), puis le
+chinois dans la fenêtre de l'extension.
 
 ## En cas de problème
 

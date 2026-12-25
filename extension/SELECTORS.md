@@ -181,6 +181,8 @@ normaliser et les regrouper. Vérifiez qu’une ligne à deux fragments ne devie
 
 - Le lecteur remet ses sous-titres à la vidéo (piste « Shaka Player TextTrack », masquée)
   une douzaine de secondes à l’avance, et les dessine lui-même dans la page.
+- Revu sur le vrai lecteur le 25 décembre 2026 (`/shows/video/<id>`, MobLand) : `.tt-container`
+  suit la piste de 0,03 s, et la piste garde 12 s d’avance, publicités comprises.
 - `.tt-container-clone` est un double invisible qui sert aux mesures : ne le lisez pas.
 
 ### HBO Max
