@@ -36,12 +36,6 @@ jobs:
       - run: npm run engine
       - name: Show the devices seen by the engine
         run: app/src-tauri/engine/llama-server --list-devices
-      - name: Try the audio decoder
-        run: |
-          say -o a.aiff "Hello there" && afconvert -f WAVE -d LEI16@44100 -c 2 a.aiff s.wav && afconvert -f WAVE -d LEI16@16000 -c 1 a.aiff m.wav
-          for f in s m; do for o in "--mix" ""; do afconvert -f WAVE -d LEI16@16000 -c 1 $o $f.wav out.wav && echo "$f $o ok" || echo "$f $o KO"; done; done
-          afconvert -h 2>&1 | grep -i -A1 -E "mix|channels" || true
-          rm -f a.aiff s.wav m.wav out.wav
       - run: npm run check
       - name: Build the app
         run: npm run installer

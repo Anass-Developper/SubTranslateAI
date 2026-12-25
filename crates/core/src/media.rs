@@ -112,15 +112,23 @@ pub fn decode(path: &Path, mut block: impl FnMut(&[i16], f32) -> bool) -> Result
 
     let name = format!("subtranslate-{}-{:x}.wav", std::process::id(), rand::random::<u64>());
     let wav = Temporary(std::env::temp_dir().join(name));
-    let output = std::process::Command::new("/usr/bin/afconvert")
-        .args(["-f", "WAVE", "-d", &format!("LEI16@{}", crate::asr::RATE), "-c", "1", "--mix"])
-        // Un chemin absolu ne peut pas être pris pour une option.
-        .arg(std::path::absolute(path)?)
-        .arg(&wav.0)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .with_context(|| say!("Le décodeur audio de macOS est indisponible.", "The macOS audio decoder is unavailable."))?;
-    if !output.status.success() {
+    // Un chemin absolu ne peut pas être pris pour une option.
+    let source = std::path::absolute(path)?;
+    let convert = |mix: &[&str]| {
+        std::process::Command::new("/usr/bin/afconvert")
+            .args(["-f", "WAVE", "-d", &format!("LEI16@{}", crate::asr::RATE), "-c", "1"])
+            .args(mix)
+            .arg(&source)
+            .arg(&wav.0)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|status| status.success())
+            .with_context(|| say!("Le décodeur audio de macOS est indisponible.", "The macOS audio decoder is unavailable."))
+    };
+    // Mélanger les voies est refusé pour un son déjà mono.
+    if !convert(&["--mix"])? && !convert(&[])? {
         bail!(
             "{}",
             say!(
