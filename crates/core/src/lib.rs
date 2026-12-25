@@ -3,6 +3,7 @@
 pub mod asr;
 pub mod engine;
 pub mod files;
+pub mod glossary;
 pub mod lang;
 pub mod media;
 pub mod models;

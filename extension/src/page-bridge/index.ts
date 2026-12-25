@@ -41,6 +41,9 @@ interface TrackPlacement {
 }
 /** HBO Max : fichiers connus par le manifeste, sans leurs paramètres. */
 const trackPlacements = new Map<string, TrackPlacement[]>();
+/** Une série peut proposer une centaine de pistes : au-delà, on ne charge que celle du lecteur. */
+const MAX_EAGER_TRACKS = 8;
+const waitingTracks = new Map<string, Array<{ url: string; language?: string }>>();
 /** HBO Max peut demander le manifeste juste avant de changer l'adresse de la page. */
 const EARLY_MANIFEST_MS = 5_000;
 let lastManifest: { url: string; contentType: string; text: string; at: number } | null = null;
@@ -296,6 +299,7 @@ function clearNavigationCaptureState(): void {
   bufferedTrackResources.length = 0;
   bufferedTrackBytes = 0;
   trackPlacements.clear();
+  waitingTracks.clear();
   if (lastManifest && Date.now() - lastManifest.at < EARLY_MANIFEST_MS) {
     const { url, contentType, text } = lastManifest;
     discoverTrackUrlsFromMetadata(text, url, contentType, navigationGeneration);
@@ -665,6 +669,10 @@ function placementKey(url: URL | null): string {
 /** Le lecteur vient de demander cette piste : sa suite passe avant les autres langues. */
 function prioritizeTrack(trackId: string | undefined): void {
   if (!trackId) return;
+  for (const { url, language } of waitingTracks.get(trackId) ?? []) {
+    enqueueDiscoveredTrack(url, navigationGeneration, 'segment', 1, trackId, language);
+  }
+  waitingTracks.delete(trackId);
   const wanted = discoveredTrackQueue.filter((resource) => resource.trackId === trackId);
   const others = discoveredTrackQueue.filter((resource) => resource.trackId !== trackId);
   discoveredTrackQueue.splice(0, discoveredTrackQueue.length, ...wanted, ...others);
@@ -818,7 +826,13 @@ function discoverHboMaxTracks(
       ...(language ? { language } : {}),
     });
     trackPlacements.set(key, placements);
-    enqueueDiscoveredTrack(resource.url, generation, resource.kind, 1, trackId, language);
+    if (kept.size <= MAX_EAGER_TRACKS) {
+      enqueueDiscoveredTrack(resource.url, generation, resource.kind, 1, trackId, language);
+    } else {
+      const waiting = waitingTracks.get(trackId) ?? [];
+      waiting.push({ url: resource.url, ...(language ? { language } : {}) });
+      waitingTracks.set(trackId, waiting);
+    }
   }
 }
 

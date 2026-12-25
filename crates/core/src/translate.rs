@@ -1,7 +1,7 @@
 //! Traduction des répliques : cache, contexte, contrôle qualité, parallélisme.
 
 use crate::say;
-use crate::{App, lang, prompt, romanize, store, text};
+use crate::{App, glossary::Glossary, lang, prompt, romanize, store, text};
 use anyhow::Result;
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
@@ -63,6 +63,7 @@ pub struct Scheduler {
     slots: Semaphore,
     ahead: Semaphore,
     flights: Mutex<HashMap<[u8; 32], Weak<OnceCell<String>>>>,
+    glossary: Glossary,
 }
 
 impl Default for Scheduler {
@@ -71,6 +72,7 @@ impl Default for Scheduler {
             slots: Semaphore::new(crate::engine::SLOTS),
             ahead: Semaphore::new(crate::engine::SLOTS - 3),
             flights: Default::default(),
+            glossary: Default::default(),
         }
     }
 }
@@ -151,7 +153,11 @@ impl App {
         context: &[String],
         priority: Priority,
     ) -> Result<(String, bool)> {
-        let key = store::key(self.translator_id(), target, clean, context);
+        let terms = self.scheduler.glossary.terms(clean, context, target, store::now());
+        // Le glossaire change la traduction : il compte dans la clé, mais seulement s'il sert.
+        let imposed = terms.iter().map(|(name, wanted)| format!("{name}={wanted}"));
+        let identity: Vec<String> = context.iter().cloned().chain(imposed).collect();
+        let key = store::key(self.translator_id(), target, clean, &identity);
         if let Some(hit) = self.store.line(&key) {
             return Ok((hit, true));
         }
@@ -164,7 +170,7 @@ impl App {
                 };
                 let _slot = self.scheduler.slots.acquire().await?;
                 self.ensure_translator().await?;
-                let (output, sound) = self.generate(clean, target, context).await?;
+                let (output, sound) = self.generate(clean, target, context, &terms).await?;
                 if sound {
                     self.store.remember(&key, &output)?;
                 }
@@ -175,11 +181,11 @@ impl App {
     }
 
     /// Trois essais de plus en plus libres. Le booléen dit si la sortie mérite d'être mémorisée.
-    async fn generate(&self, clean: &str, target: &str, context: &[String]) -> Result<(String, bool)> {
+    async fn generate(&self, clean: &str, target: &str, context: &[String], terms: &[(&str, &str)]) -> Result<(String, bool)> {
         let budget = clean.chars().count() * 3 + 48;
         let mut fallback = None;
         for (context, temperature) in [(context, 0.0), (&[][..], 0.0), (&[][..], 0.7)] {
-            let prompt = json!(prompt::translation(clean, target, context));
+            let prompt = json!(prompt::translation(clean, target, context, terms));
             let (raw, _) = self.translator.chat(prompt, budget, temperature).await?;
             match text::flaw(clean, &raw, target) {
                 None => return Ok((text::polish(&raw, target), true)),

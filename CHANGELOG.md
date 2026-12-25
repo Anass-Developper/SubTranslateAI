@@ -4,7 +4,9 @@ All notable user-facing changes are documented here.
 
 ## [2.0.0-alpha.3] - Unreleased
 
-- HBO Max is supported.
+- HBO Max is supported, with subtitles translated ahead, including episodes that open with a recap.
+- The app builds and runs on Macs with an Apple chip. Intel Macs compile the engine first and use the processor.
+- Harry Potter names follow the published Chinese and French editions.
 
 ## [2.0.0-alpha.2]
 

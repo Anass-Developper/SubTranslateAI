@@ -19,7 +19,7 @@ Dedicated support exists for YouTube, Netflix, Prime Video, Canal+, Apple TV+, P
 
 ## Install
 
-You need Windows 10 or 11 (x64), Chrome or Edge 116+, and about 3 GB of free space. A graphics card with 4 GB of memory or more is recommended; without one, translation works but is slow.
+On a Mac, follow [docs/MAC.md](docs/MAC.md) (in French). On Windows, you need Windows 10 or 11 (x64), Chrome or Edge 116+, and about 3 GB of free space. A graphics card with 4 GB of memory or more is recommended; without one, translation works but is slow.
 
 1. Build the installer (below) and run it. Windows may warn that it is not signed.
 2. In the app, download the translation model, and the listening model if you want it.

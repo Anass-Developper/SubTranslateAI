@@ -203,7 +203,7 @@ impl App {
                 return;
             }
             futures_util::future::join_all(LINES.iter().map(|line| {
-                let prompt = serde_json::json!(crate::prompt::translation(line, "fr", &[]));
+                let prompt = serde_json::json!(crate::prompt::translation(line, "fr", &[], &[]));
                 let app = &app;
                 async move { app.translator.chat(prompt, 24, 0.0).await.ok() }
             }))

@@ -36,7 +36,7 @@ const MAX_TRACK_CUES = 4_400;
 const MAX_TRACK_TEXT_CHARS = 250_000;
 const MAX_CUE_TEXT_CHARS = 2_000;
 const MAX_TRACK_TIMELINE_MS = 48 * 60 * 60 * 1_000;
-const MAX_CAPTURED_TRACKS = 48;
+const MAX_CAPTURED_TRACKS = 24;
 const NATIVE_TRACK_SCAN_MS = 1_000;
 
 export interface TimedTextResourcePayload {

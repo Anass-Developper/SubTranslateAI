@@ -36,6 +36,14 @@ it('précharge l’épisode entier au bon moment et ignore les langues du seul r
   const asked: string[] = [];
   const network = vi.fn<typeof fetch>(async (input, init) => {
     const url = String(input);
+    if (url.includes('crowded/dash.mpd')) {
+      const many = Array.from({ length: 98 }, (_, index) => set(`x-${index}`, `n${index}`, 'main'));
+      const crowded = manifest.replace(
+        set('en-US', 't1', 'main'),
+        `${set('en-US', 't1', 'main')}${many.join('')}`,
+      );
+      return new Response(crowded, { headers: { 'content-type': 'application/dash+xml' } });
+    }
     if (url.includes('dash.mpd')) {
       return new Response(manifest, { headers: { 'content-type': 'application/dash+xml' } });
     }
@@ -121,5 +129,16 @@ it('précharge l’épisode entier au bon moment et ignore les langues du seul r
   // Une piste qui ne correspond pas laisse la main au texte affiché, après trois répliques.
   const shown = ['Something it never says.', 'Another unknown sentence.', 'And yet another one.'];
   expect(shown.map((text) => coordinator.observe(text)).at(-1)).toBe(false);
+
+  // Une centaine de langues : seule celle que le lecteur demande est chargée, en entier.
+  const crowded = (): string[] => asked.filter((url) => url.includes('/crowded/'));
+  window.history.pushState({}, '', '/video/watch/episode-3');
+  coordinator.reset('hboMax');
+  await window.fetch('https://cdn.prd.media.max.com/crowded/dash.mpd?manifest-params=ghi');
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(crowded()).toEqual([]);
+  await window.fetch('https://cdn.prd.media.max.com/crowded/t/main/t1/1.vtt');
+  await vi.waitFor(() => expect(coordinator.getCues()).toHaveLength(3));
+  expect(crowded().every((url) => /\/(?:main\/t1|recap\/t18)\//u.test(url))).toBe(true);
   coordinator.stop();
 });

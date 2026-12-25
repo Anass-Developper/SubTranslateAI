@@ -2,7 +2,17 @@
 
 use crate::lang;
 
-pub fn translation(text: &str, target: &str, context: &[String]) -> String {
+/// `terms` : noms à traduire d'une façon précise.
+pub fn translation(text: &str, target: &str, context: &[String], terms: &[(&str, &str)]) -> String {
+    let prompt = plain(text, target, context);
+    if terms.is_empty() {
+        return prompt;
+    }
+    let list: String = terms.iter().map(|(name, wanted)| format!("{name} translates to {wanted}\n")).collect();
+    format!("Reference the following translations:\n{list}\n{prompt}")
+}
+
+fn plain(text: &str, target: &str, context: &[String]) -> String {
     let language = lang::get(target).map_or(target, |l| l.english);
     if context.is_empty() {
         return format!(

@@ -194,6 +194,8 @@ Relevé sur le vrai lecteur le 25 décembre 2026 (`www.hbomax.com/video/watch/<i
 - Un épisode peut commencer par un récapitulatif : une période à part, avec d'autres numéros de
   pistes et souvent plus de langues. Les temps de chaque fichier partent du début de sa période :
   il faut leur ajouter `Period@start`. C'est le rôle de `offsetMs`.
+- Une série peut proposer une centaine de pistes : au-delà de huit, seule celle que le lecteur
+  demande est chargée à l'avance.
 - L'épisode suivant change l'adresse sans recharger la page et garde la même balise `video`.
 - Avancer avec `video.currentTime` fonctionne.
 
