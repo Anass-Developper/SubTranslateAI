@@ -299,7 +299,7 @@ mod tests {
         // Sans modèle installé, chaque réplique dit pourquoi elle n'est pas traduite.
         let missing = send(json!({ "cues": [{ "id": "1", "text": "Hi" }], "targets": ["fr"] })).await;
         let body: serde_json::Value = missing.json().await.unwrap();
-        assert!(body["lines"][0]["error"].as_str().unwrap().contains("introuvable"), "{body}");
+        assert!(body["lines"][0]["error"].as_str().unwrap().contains("SubTranslateAI."), "{body}");
         // Une réplique déjà dans la langue demandée n'a pas besoin du moteur.
         let same = send(json!({ "cues": [{ "id": "1", "text": "你好" }], "targets": ["zh"], "romanize": true })).await;
         let body: serde_json::Value = same.json().await.unwrap();
