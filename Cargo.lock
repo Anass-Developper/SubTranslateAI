@@ -3683,6 +3683,7 @@ dependencies = [
  "base64 0.22.1",
  "earshot",
  "futures-util",
+ "libc",
  "pinyin",
  "rand",
  "reqwest",

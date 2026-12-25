@@ -103,8 +103,9 @@ function render(): void {
       settings.platforms[id],
       (on) => void change({ platforms: { ...settings.platforms, [id]: on } }),
     );
+  const alt = /Mac/u.test(navigator.userAgent) ? 'Option' : 'Alt';
   const key = (keys: string, label: Key): HTMLElement =>
-    h('div', { class: 'setting' }, h('span', {}, t(label)), h('kbd', {}, keys));
+    h('div', { class: 'setting' }, h('span', {}, t(label)), h('kbd', {}, `${alt}+${keys}`));
   const locales: [ExtensionSettings['locale'], string][] = [
     ['auto', t('auto')],
     ['fr', 'Français'],
@@ -143,14 +144,9 @@ function render(): void {
       flag('pinyin', 'pinyin', 'pinyinText'),
       flag('shortcuts', 'shortcuts'),
       ...(settings.shortcuts
-        ? [
-            key('Alt+R', 'replayKey'),
-            key('Alt+N', 'nextKey'),
-            key('Alt+S', 'saveKey'),
-            key('Alt+P', 'pinyinKey'),
-          ]
+        ? [key('R', 'replayKey'), key('N', 'nextKey'), key('S', 'saveKey'), key('P', 'pinyinKey')]
         : []),
-      key(language === 'fr' ? 'Alt+Maj+S' : 'Alt+Shift+S', 'toggleKey'),
+      key(language === 'fr' ? 'Maj+S' : 'Shift+S', 'toggleKey'),
     ),
     h(
       'section',

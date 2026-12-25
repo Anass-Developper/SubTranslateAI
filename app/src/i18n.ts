@@ -214,8 +214,20 @@ export function setLocale(choice: string | null | undefined): void {
   document.documentElement.lang = locale;
 }
 
+const MAC = /Mac/u.test(navigator.userAgent);
+/** Les textes nomment Windows, le PC et la touche Alt : on les adapte sur un Mac. */
+function forThisComputer(text: string): string {
+  if (!MAC) return text;
+  return text
+    .replace(/Windows/gu, 'macOS')
+    .replace(/\bPC/gu, 'Mac')
+    .replace(/\bAlt\+/gu, 'Option+');
+}
+
 export function t(key: Key, values: Record<string, string | number> = {}): string {
-  return current[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return forThisComputer(current[key]).replace(/\{(\w+)\}/g, (_, name: string) =>
+    String(values[name] ?? ''),
+  );
 }
 
 export function size(bytes: number): string {

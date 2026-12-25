@@ -13,6 +13,8 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 
 pub const SLOTS: usize = 8;
+/// Nom du programme livré dans le dossier du moteur.
+pub const EXECUTABLE: &str = if cfg!(windows) { "llama-server.exe" } else { "llama-server" };
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "state", rename_all = "lowercase")]
@@ -27,6 +29,8 @@ struct Running {
     child: Child,
     #[cfg(windows)]
     _job: job::Job,
+    #[cfg(unix)]
+    _guard: Child,
     base: String,
     key: String,
     model: &'static str,
@@ -117,6 +121,8 @@ impl Engine {
         let mut child = command.spawn().with_context(|| say!("lancement du moteur", "starting the engine"))?;
         #[cfg(windows)]
         let job = job::Job::holding(&child)?;
+        #[cfg(unix)]
+        let guard = guard(&child)?;
 
         let log = self.log.clone();
         log.lock().unwrap().clear();
@@ -151,6 +157,8 @@ impl Engine {
             child,
             #[cfg(windows)]
             _job: job,
+            #[cfg(unix)]
+            _guard: guard,
             base,
             key,
             model: model.id,
@@ -233,6 +241,21 @@ fn parse_devices(text: &str) -> Option<(String, u32)> {
         .max_by_key(|(_, total)| *total)
 }
 
+/// Ferme le moteur même si l'application plante : ce petit processus attend la fin de son
+/// entrée, que le système ferme avec l'application, puis arrête le moteur.
+#[cfg(unix)]
+fn guard(engine: &Child) -> Result<Child> {
+    let pid = engine.id().with_context(|| say!("lancement du moteur", "starting the engine"))?;
+    Command::new("/bin/sh")
+        .args(["-c", "trap '' INT TERM HUP; read -r _; kill -9 \"$0\" 2>/dev/null", &pid.to_string()])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .with_context(|| say!("lancement du moteur", "starting the engine"))
+}
+
 #[cfg(windows)]
 mod job {
     //! Attache le moteur à l'application : Windows le ferme même si elle plante.
@@ -271,5 +294,18 @@ mod tests {
         let text = "load_backend: loaded Vulkan backend\nAvailable devices:\n  Vulkan0: Intel(R) UHD Graphics 630 (7980 MiB, 7000 MiB free)\n  Vulkan1: NVIDIA GeForce RTX 3070 (8232 MiB, 7294 MiB free)\n";
         assert_eq!(super::parse_devices(text), Some(("NVIDIA GeForce RTX 3070".into(), 8232)));
         assert_eq!(super::parse_devices("Available devices:\n"), None);
+        let mac = "Available devices:\n  MTL0: Apple M2 Pro (12124 MiB, 12123 MiB free)\n  BLAS: Accelerate (0 MiB, 0 MiB free)\n";
+        assert_eq!(super::parse_devices(mac), Some(("Apple M2 Pro".into(), 12124)));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_engine_dies_with_the_application() {
+        let mut engine = tokio::process::Command::new("sleep").arg("60").spawn().unwrap();
+        let mut guard = super::guard(&engine).unwrap();
+        assert!(engine.try_wait().unwrap().is_none());
+        drop(guard.stdin.take()); // ce que fait le système quand l'application disparaît
+        let status = tokio::time::timeout(std::time::Duration::from_secs(5), engine.wait()).await.unwrap().unwrap();
+        assert!(!status.success());
     }
 }

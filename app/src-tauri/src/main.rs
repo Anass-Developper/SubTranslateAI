@@ -3,10 +3,10 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use subtranslate_core::{App, Config, PORT, Prefs, Status, files, lang, phrases, romanize, say, server, store::Phrase, translate};
+use subtranslate_core::{App, Config, PORT, Prefs, Status, engine, files, lang, phrases, romanize, say, server, store::Phrase, translate};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -201,11 +201,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         Some(dir) => dir.into(),
         None => app.path().app_local_data_dir()?,
     };
-    let engine = match std::env::var_os("SUBTRANSLATE_ENGINE") {
+    let server = match std::env::var_os("SUBTRANSLATE_ENGINE") {
         Some(path) => path.into(),
-        None => resource(&handle, "engine", "engine").join("llama-server.exe"),
+        None => resource(&handle, "engine", "engine").join(engine::EXECUTABLE),
     };
-    let core = App::open(Config { data_dir, engine })?;
+    let core = App::open(Config { data_dir, engine: server })?;
     app.manage(core.clone());
 
     tauri::async_runtime::spawn(async move {
@@ -234,7 +234,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         })
         .build(app)?;
 
-    // Lancée avec Windows, l'application reste discrète dans la zone de notification.
+    // Lancée avec l'ordinateur, l'application reste discrète dans la zone de notification.
     if !std::env::args().any(|a| a == "--background") {
         show(&handle);
     }
@@ -260,6 +260,17 @@ fn main() {
             list_phrases, open_phrase, delete_phrase, export_phrases, forget_lines, reveal, open_models_dir, extension_dir, autostart,
             set_autostart
         ])
-        .run(tauri::generate_context!())
-        .expect("démarrage de SubTranslateAI");
+        .build(tauri::generate_context!())
+        .expect("démarrage de SubTranslateAI")
+        .run(|app, event| match event {
+            RunEvent::Exit => {
+                if let Some(core) = app.try_state::<Arc<App>>() {
+                    tauri::async_runtime::block_on(core.shutdown());
+                }
+            }
+            // Un clic sur l'icône du Dock rouvre la fenêtre fermée.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => show(app),
+            _ => {}
+        });
 }

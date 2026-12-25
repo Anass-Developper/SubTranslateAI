@@ -1,6 +1,7 @@
 //! Décode la piste audio d'un fichier vidéo ou audio en 16 kHz mono.
 //!
-//! Media Foundation fait partie de Windows : aucun décodeur n'est à distribuer.
+//! Media Foundation fait partie de Windows, et `afconvert` de macOS : aucun décodeur n'est à
+//! distribuer.
 
 use crate::say;
 use anyhow::Result;
@@ -96,12 +97,73 @@ pub fn decode(path: &Path, mut block: impl FnMut(&[i16], f32) -> bool) -> Result
     }
 }
 
-#[cfg(not(windows))]
-pub fn decode(_: &Path, _: impl FnMut(&[i16], f32) -> bool) -> Result<()> {
-    anyhow::bail!("{}", say!("La transcription de fichiers n'est disponible que sous Windows.", "File transcription is only available on Windows."))
+/// `afconvert` écrit un fichier WAV temporaire, lu ensuite par blocs.
+#[cfg(target_os = "macos")]
+pub fn decode(path: &Path, mut block: impl FnMut(&[i16], f32) -> bool) -> Result<()> {
+    use anyhow::{Context, bail};
+    use std::io::Read;
+
+    struct Temporary(std::path::PathBuf);
+    impl Drop for Temporary {
+        fn drop(&mut self) {
+            std::fs::remove_file(&self.0).ok();
+        }
+    }
+
+    let name = format!("subtranslate-{}-{:x}.wav", std::process::id(), rand::random::<u64>());
+    let wav = Temporary(std::env::temp_dir().join(name));
+    let output = std::process::Command::new("/usr/bin/afconvert")
+        .args(["-f", "WAVE", "-d", &format!("LEI16@{}", crate::asr::RATE), "-c", "1", "--mix"])
+        // Un chemin absolu ne peut pas être pris pour une option.
+        .arg(std::path::absolute(path)?)
+        .arg(&wav.0)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .with_context(|| say!("Le décodeur audio de macOS est indisponible.", "The macOS audio decoder is unavailable."))?;
+    if !output.status.success() {
+        bail!(
+            "{}",
+            say!(
+                "macOS ne sait pas lire l'audio de ce fichier. Les formats MP4, MOV, M4A, MP3, WAV et FLAC marchent.",
+                "macOS cannot read this file's audio. MP4, MOV, M4A, MP3, WAV and FLAC files work."
+            )
+        );
+    }
+    let mut file = std::io::BufReader::new(std::fs::File::open(&wav.0)?);
+    let mut header = [0u8; 12];
+    file.read_exact(&mut header)?;
+    let length = loop {
+        let mut chunk = [0u8; 8];
+        file.read_exact(&mut chunk)?;
+        let size = u32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]) as u64;
+        if &chunk[..4] == b"data" {
+            break size;
+        }
+        // Les blocs sont alignés sur deux octets.
+        std::io::copy(&mut file.by_ref().take(size + size % 2), &mut std::io::sink())?;
+    };
+    let mut audio = file.take(length);
+    let mut read = 0u64;
+    loop {
+        let mut bytes = Vec::with_capacity(1 << 16);
+        audio.by_ref().take(1 << 16).read_to_end(&mut bytes)?;
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        read += bytes.len() as u64;
+        let samples: Vec<i16> = bytes.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+        if !block(&samples, (read as f32 / length.max(1) as f32).min(1.0)) {
+            return Ok(());
+        }
+    }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn decode(_: &Path, _: impl FnMut(&[i16], f32) -> bool) -> Result<()> {
+    anyhow::bail!("{}", say!("La transcription de fichiers n'est disponible que sous Windows et macOS.", "File transcription is only available on Windows and macOS."))
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
 mod tests {
     use super::*;
 
@@ -116,7 +178,8 @@ mod tests {
             true
         })
         .unwrap();
-        assert_eq!(total, 32_000);
+        // Un convertisseur peut arrondir la durée de quelques échantillons.
+        assert!((31_900..=32_100).contains(&total), "{total}");
         let text = dir.path().join("x.mp4");
         std::fs::write(&text, "pas une vidéo").unwrap();
         assert!(decode(&text, |_, _| true).is_err());

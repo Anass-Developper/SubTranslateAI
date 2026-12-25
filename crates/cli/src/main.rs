@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use subtranslate_core::{App, Config, PORT, files::Progress, models, server, translate};
+use subtranslate_core::{App, Config, PORT, engine, files::Progress, models, server, translate};
 
 #[derive(Parser)]
 #[command(name = "subtranslate", version, about = "Sous-titres bilingues, traduits sur ta machine")]
@@ -52,13 +52,17 @@ enum Command {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
-    let home = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("HOME")).map(PathBuf::from);
+    let home = if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support"))
+    } else {
+        std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("HOME")).map(PathBuf::from)
+    };
     let data_dir = match cli.data {
         Some(dir) => dir,
         None => home.context("dossier utilisateur introuvable")?.join("SubTranslateAI"),
     };
-    let engine = cli.engine.unwrap_or_else(|| data_dir.join("engine").join("llama-server.exe"));
-    let app = App::open(Config { data_dir, engine })?;
+    let server = cli.engine.unwrap_or_else(|| data_dir.join("engine").join(engine::EXECUTABLE));
+    let app = App::open(Config { data_dir, engine: server })?;
     let result = run(&app, cli.command).await;
     app.shutdown().await;
     result

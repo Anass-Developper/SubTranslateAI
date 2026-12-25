@@ -1,0 +1,64 @@
+name: macOS
+
+on:
+  push:
+    branches: [main, 'refonte/**']
+    paths-ignore: ['**.md', 'bench/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Test, build and translate
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: macos-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: macos-cargo-
+      - run: npm ci
+      - run: npm run engine
+      - name: Show the devices seen by the engine
+        run: app/src-tauri/engine/llama-server --list-devices
+      - run: npm run check
+      - name: Build the app
+        run: npm run installer
+        env:
+          CI: 'true'
+      - name: Check the app bundle
+        run: |
+          app="target/release/bundle/macos/SubTranslateAI.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          test -f "$app/Contents/Resources/extension/manifest.json"
+          "$app/Contents/Resources/engine/llama-server" --version
+      - name: Keep the disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubTranslateAI-macOS-arm64
+          path: target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+      - uses: actions/cache@v4
+        with:
+          path: data/models
+          key: models-hy-mt3-1.8b
+      - name: Translate a real line through the app
+        run: node scripts/smoke-macos.mjs
+      - name: Show the logs
+        if: always()
+        run: cat data/app.log || true
