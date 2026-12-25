@@ -78,7 +78,7 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
       const texts: string[] = [];
 
       for (const element of elements) {
-        const text = normalizeDetectedText(element.textContent ?? '');
+        const text = normalizeDetectedText(this.readText(element));
         if (candidates.length < MAX_DIAGNOSTIC_CANDIDATES) {
           candidates.push({
             selector,
@@ -94,7 +94,7 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
       }
 
       if (!selectedText) {
-        const combined = combineCandidateTexts(texts);
+        const combined = this.combine(texts, selector);
         if (combined) {
           selectedText = combined;
           selectedSelector = selector;
@@ -113,6 +113,15 @@ export abstract class BaseDomSubtitleAdapter implements SubtitleAdapter {
       candidates,
       capturedAt: Date.now(),
     };
+  }
+
+  protected readText(element: HTMLElement): string {
+    return element.textContent ?? '';
+  }
+
+  /** Les fragments trouvés par un même sélecteur, réunis en une réplique. */
+  protected combine(texts: string[], _selector: string): string {
+    return combineCandidateTexts(texts);
   }
 
   private scheduleScan(): void {

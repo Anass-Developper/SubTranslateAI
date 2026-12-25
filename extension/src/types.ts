@@ -7,6 +7,7 @@ export type PlatformId =
   | 'canalPlus'
   | 'appleTv'
   | 'paramountPlus'
+  | 'hboMax'
   | 'bilibili'
   | 'generic';
 
@@ -51,6 +52,7 @@ export interface PlatformSettings {
   canalPlus: boolean;
   appleTv: boolean;
   paramountPlus: boolean;
+  hboMax: boolean;
   bilibili: boolean;
   generic: boolean;
 }

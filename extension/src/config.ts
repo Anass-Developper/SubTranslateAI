@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
     canalPlus: true,
     appleTv: true,
     paramountPlus: true,
+    hboMax: true,
     bilibili: true,
     generic: true,
   },

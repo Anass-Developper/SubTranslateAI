@@ -169,5 +169,6 @@ export const PLATFORM_NAMES: Record<Exclude<PlatformId, 'generic'>, string> = {
   canalPlus: 'Canal+',
   appleTv: 'Apple TV+',
   paramountPlus: 'Paramount+',
+  hboMax: 'HBO Max',
   bilibili: 'Bilibili',
 };

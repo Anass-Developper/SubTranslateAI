@@ -7,6 +7,7 @@ const PLATFORM_IDS: Readonly<Record<PlatformId, true>> = {
   canalPlus: true,
   appleTv: true,
   paramountPlus: true,
+  hboMax: true,
   bilibili: true,
   generic: true,
 };
@@ -31,6 +32,7 @@ export function detectPlatform(locationLike: Pick<Location, 'hostname' | 'pathna
   }
   if (isDomain(hostname, 'tv.apple.com')) return 'appleTv';
   if (isDomain(hostname, 'paramountplus.com')) return 'paramountPlus';
+  if (isDomain(hostname, 'hbomax.com') || isDomain(hostname, 'max.com')) return 'hboMax';
   if (isDomain(hostname, 'bilibili.com') || isDomain(hostname, 'bilibili.tv')) return 'bilibili';
   return 'generic';
 }

@@ -3,6 +3,7 @@ import { AppleTvAdapter } from './apple-tv-adapter';
 import { BilibiliAdapter } from './bilibili-adapter';
 import { CanalPlusAdapter } from './canal-plus-adapter';
 import { GenericSubtitleAdapter } from './generic-subtitle-adapter';
+import { HboMaxAdapter } from './hbo-max-adapter';
 import { NetflixAdapter } from './netflix-adapter';
 import { ParamountPlusAdapter } from './paramount-plus-adapter';
 import { PrimeVideoAdapter } from './prime-video-adapter';
@@ -28,6 +29,8 @@ export function createSubtitleAdapter(
       return new AppleTvAdapter(documentRoot);
     case 'paramountPlus':
       return new ParamountPlusAdapter(documentRoot);
+    case 'hboMax':
+      return new HboMaxAdapter(documentRoot);
     case 'bilibili':
       return new BilibiliAdapter(documentRoot);
     case 'generic':

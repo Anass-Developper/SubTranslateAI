@@ -15,7 +15,7 @@ SubTranslateAI shows one or two languages under the video you are watching: the 
 - **Helps you learn**: replay a line, skip to the next, keep a line for later and export to Anki. Chinese can show pinyin.
 - **44 languages**, in any pair.
 
-Dedicated support exists for YouTube, Netflix, Prime Video, Canal+, Apple TV+, Paramount+ and Bilibili. Other HTTPS sites can be enabled one by one.
+Dedicated support exists for YouTube, Netflix, Prime Video, Canal+, Apple TV+, Paramount+, HBO Max and Bilibili. Other HTTPS sites can be enabled one by one.
 
 ## Install
 

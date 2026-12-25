@@ -87,6 +87,18 @@ export const PARAMOUNT_PLUS_NATIVE_SUBTITLE_SELECTORS = [
   '.aa-player-skin-cc-renderer-container',
 ] as const;
 
+/** Un nœud par ligne affichée : elles se lisent ensemble, dans l'ordre. */
+export const HBO_MAX_ROW_SELECTOR = "[data-testid='cueBoxRowTextCue']";
+
+export const HBO_MAX_SUBTITLE_SELECTORS = [
+  HBO_MAX_ROW_SELECTOR,
+  "[data-testid='caption_renderer_overlay']",
+] as const;
+
+export const HBO_MAX_NATIVE_SUBTITLE_SELECTORS = [
+  "[data-testid='caption_renderer_overlay']",
+] as const;
+
 export const BILIBILI_SUBTITLE_SELECTORS = [
   '.bpx-player-subtitle-panel-major-group .bpx-player-subtitle-panel-text',
   '.bpx-player-subtitle-panel-text',

@@ -2,7 +2,11 @@
 
 All notable user-facing changes are documented here.
 
-## [2.0.0-alpha.2] - Unreleased
+## [2.0.0-alpha.3] - Unreleased
+
+- HBO Max is supported.
+
+## [2.0.0-alpha.2]
 
 Everything was rewritten: the app and engine in Rust, the extension, the design and the logo.
 
