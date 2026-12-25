@@ -100,7 +100,7 @@ describe('découverte des sous-titres DASH', () => {
   </Period>
 </MPD>`;
 
-    expect(findDashSubtitleResources(source, MANIFEST_URL)).toEqual([
+    expect(findDashSubtitleResources(source, MANIFEST_URL)).toMatchObject([
       {
         url: 'https://cdn.example/assets/subs/francais.ttml',
         kind: 'track',
@@ -177,5 +177,32 @@ describe('découverte des sous-titres DASH', () => {
     expect(parseIsoDuration('P1DT1H')).toBe(90_000);
     expect(parseIsoDuration('PT')).toBeUndefined();
     expect(parseIsoDuration('invalide')).toBeUndefined();
+  });
+
+  it('replace chaque période dans la vidéo et suit une piste de l’une à l’autre', () => {
+    const set = (lang: string, id: string, folder: string, extra = ''): string =>
+      `<AdaptationSet contentType="text" lang="${lang}"><Role value="subtitle"/>
+        <Representation id="${id}" mimeType="text/vtt">
+          <SegmentTemplate media="t/${folder}/$RepresentationID$/$Number$.vtt" timescale="1000" ${extra}>
+            <SegmentTimeline><S t="0" d="1000"/></SegmentTimeline>
+          </SegmentTemplate>
+        </Representation></AdaptationSet>`;
+    const resources = findDashSubtitleResources(
+      `<MPD type="static">
+        <Period id="0" start="PT0S" duration="PT1M10.08S">
+          <BaseURL>https://recap.example/a/</BaseURL>
+          ${set('it-IT', 't0', 'r')}${set('en-US', 't18', 'r')}
+        </Period>
+        <Period id="1" duration="PT1H">${set('fr-FR', 't0', 'm')}${set('en-US', 't1', 'm', 'presentationTimeOffset="2000"')}</Period>
+      </MPD>`,
+      MANIFEST_URL,
+    );
+    const english = resources.filter(({ language }) => language === 'en-US');
+    expect(english).toMatchObject([
+      { url: 'https://recap.example/a/t/r/t18/1.vtt', offsetMs: 0, fromMs: 0, untilMs: 70_080 },
+      { url: 'https://media.example/vod/t/m/t1/1.vtt', offsetMs: 68_080, untilMs: 3_670_080 },
+    ]);
+    expect(new Set(english.map(({ groupKey }) => groupKey)).size).toBe(1);
+    expect(new Set(resources.map(({ groupKey }) => groupKey)).size).toBe(3);
   });
 });

@@ -183,6 +183,20 @@ normaliser et les regrouper. Vérifiez qu’une ligne à deux fragments ne devie
   une douzaine de secondes à l’avance, et les dessine lui-même dans la page.
 - `.tt-container-clone` est un double invisible qui sert aux mesures : ne le lisez pas.
 
+### HBO Max
+
+Relevé sur le vrai lecteur le 25 décembre 2026 (`www.hbomax.com/video/watch/<id>`).
+
+- `[data-testid="cueBoxRowTextCue"]` : un nœud par ligne affichée, recréé à chaque réplique. Les
+  lignes se lisent ensemble, dans l'ordre. `[data-testid="caption_renderer_overlay"]` les contient.
+- Le manifeste `dash.mpd` passe par une requête de la page. Il décrit des fichiers WebVTT de
+  plusieurs minutes, lisibles sans jeton mais seulement sans cookies.
+- Un épisode peut commencer par un récapitulatif : une période à part, avec d'autres numéros de
+  pistes et souvent plus de langues. Les temps de chaque fichier partent du début de sa période :
+  il faut leur ajouter `Period@start`. C'est le rôle de `offsetMs`.
+- L'épisode suivant change l'adresse sans recharger la page et garde la même balise `video`.
+- Avancer avec `video.currentTime` fonctionne.
+
 ### Adaptateur générique
 
 Le détecteur générique est un dernier recours. Un sélecteur ajouté pour une plateforme

@@ -31,6 +31,20 @@ const bufferedTrackResources: BufferedTrackResource[] = [];
 let activeDiscoveredTrackFetches = 0;
 let bufferedTrackBytes = 0;
 
+/** Place d'un fichier de sous-titres dans la vidéo, lue dans le manifeste. */
+interface TrackPlacement {
+  trackId: string;
+  language?: string;
+  offsetMs: number;
+  fromMs: number;
+  untilMs?: number;
+}
+/** HBO Max : fichiers connus par le manifeste, sans leurs paramètres. */
+const trackPlacements = new Map<string, TrackPlacement[]>();
+/** HBO Max peut demander le manifeste juste avant de changer l'adresse de la page. */
+const EARLY_MANIFEST_MS = 5_000;
+let lastManifest: { url: string; contentType: string; text: string; at: number } | null = null;
+
 const BRIDGE_VERSION = '0.4.0';
 const STATS_POST_DELAY_MS = 500;
 const MAX_RECENT_SEEN_URLS = 12;
@@ -114,6 +128,9 @@ interface TimedTextResourceMessage {
     activeHint?: boolean;
     contentType: string;
     body: string;
+    offsetMs?: number;
+    fromMs?: number;
+    untilMs?: number;
   };
 }
 
@@ -278,6 +295,11 @@ function clearNavigationCaptureState(): void {
   discoveredTrackQueue.length = 0;
   bufferedTrackResources.length = 0;
   bufferedTrackBytes = 0;
+  trackPlacements.clear();
+  if (lastManifest && Date.now() - lastManifest.at < EARLY_MANIFEST_MS) {
+    const { url, contentType, text } = lastManifest;
+    discoverTrackUrlsFromMetadata(text, url, contentType, navigationGeneration);
+  }
 }
 
 function installFetchCapture(): void {
@@ -321,7 +343,9 @@ function installXhrCapture(): void {
       () => {
         const request = requests.get(this);
         const url = request?.url ?? this.responseURL;
-        const requestGeneration = request?.generation ?? navigationGeneration;
+        const requestGeneration = isHboMaxManifest(url)
+          ? navigationGeneration
+          : (request?.generation ?? navigationGeneration);
         if (requestGeneration !== navigationGeneration) return;
         recordSeenResponse(url);
         maybeSelfFetchMetadata(url, requestGeneration);
@@ -365,6 +389,7 @@ async function inspectFetchResponse(
   response: Response,
   requestGeneration: number,
 ): Promise<void> {
+  if (isHboMaxManifest(url)) requestGeneration = navigationGeneration;
   if (requestGeneration !== navigationGeneration) return;
   recordSeenResponse(url);
   maybeSelfFetchMetadata(url, requestGeneration);
@@ -408,7 +433,8 @@ function postEmptyTrack(): void {
  * nous-mêmes suffit à reconstituer les pistes de sous-titres.
  */
 function maybeSelfFetchMetadata(urlValue: string, generation: number): void {
-  if (!isPlaybackMetadataUrl(urlValue)) return;
+  // HBO Max charge son manifeste depuis la page : le corps est déjà lisible.
+  if (isHboMaxPage() || !isPlaybackMetadataUrl(urlValue)) return;
   enqueueDiscoveredTrack(urlValue, generation, 'metadata', 0);
 }
 
@@ -428,6 +454,7 @@ function processCapturedText(
       if (hlsPlaylist) stats.hlsPlaylists += 1;
       if (dashManifest) stats.dashManifests += 1;
     });
+    if (isHboMaxManifest(url)) lastManifest = { url, contentType, text, at: Date.now() };
     discoverTrackUrlsFromMetadata(text, url, contentType, requestGeneration);
   }
   if (looksLikeTimedText(text)) {
@@ -583,10 +610,18 @@ function publishTrackResource(
   urlValue: string,
   contentType: string,
   body: string,
-  metadata: { trackId?: string; language?: string; label?: string; activeHint?: boolean } = {},
+  metadata: { label?: string; activeHint?: boolean } & Partial<TrackPlacement> = {},
 ): void {
   if (!body || body.length > MAX_TRACK_BYTES) return;
   const url = safeUrl(urlValue);
+  const placements = metadata.offsetMs === undefined && trackPlacements.get(placementKey(url));
+  if (placements) {
+    if (metadata.activeHint) prioritizeTrack(placements[0]?.trackId);
+    for (const placement of placements) {
+      publishTrackResource(urlValue, contentType, body, { ...metadata, ...placement });
+    }
+    return;
+  }
   if (isYouTubePage()) {
     const activeVideoId = currentYouTubeVideoId();
     const resourceVideoId = readYouTubeVideoId(urlValue);
@@ -604,6 +639,9 @@ function publishTrackResource(
       ...(metadata.activeHint !== undefined ? { activeHint: metadata.activeHint } : {}),
       contentType: contentType.slice(0, 160),
       body,
+      ...(metadata.offsetMs === undefined ? {} : { offsetMs: metadata.offsetMs }),
+      ...(metadata.fromMs === undefined ? {} : { fromMs: metadata.fromMs }),
+      ...(metadata.untilMs === undefined ? {} : { untilMs: metadata.untilMs }),
     },
   };
   bufferTrackResource(message);
@@ -618,6 +656,18 @@ function publishTrackResource(
       }
     }
   });
+}
+
+function placementKey(url: URL | null): string {
+  return url ? `${url.hostname}${url.pathname}` : '';
+}
+
+/** Le lecteur vient de demander cette piste : sa suite passe avant les autres langues. */
+function prioritizeTrack(trackId: string | undefined): void {
+  if (!trackId) return;
+  const wanted = discoveredTrackQueue.filter((resource) => resource.trackId === trackId);
+  const others = discoveredTrackQueue.filter((resource) => resource.trackId !== trackId);
+  discoveredTrackQueue.splice(0, discoveredTrackQueue.length, ...wanted, ...others);
 }
 
 function bufferTrackResource(message: TimedTextResourceMessage): void {
@@ -659,8 +709,23 @@ function isPotentialTrackContentType(contentType: string): boolean {
   );
 }
 
+function isHboMaxPage(): boolean {
+  return detectPlatform(window.location) === 'hboMax';
+}
+
+/** Un fichier « .mpd », ou une adresse sans extension accompagnée de « manifest-params ». */
+function isHboMaxManifest(urlValue: string): boolean {
+  if (!isHboMaxPage()) return false;
+  const url = safeUrl(urlValue);
+  if (!url) return false;
+  if (/\.mpd$/iu.test(url.pathname)) return true;
+  return url.searchParams.has('manifest-params') && !/\.\w+$/u.test(url.pathname);
+}
+
 function isPlaybackMetadataUrl(urlValue: string): boolean {
   if (isYouTubePage()) return false;
+  // Ailleurs dans HBO Max, « manifest » figure aussi dans les paramètres des fichiers vidéo.
+  if (isHboMaxPage()) return isHboMaxManifest(urlValue);
   return /(?:manifest|playbackresources|playback-resources|playback\/resource|catalog\/getplayback|\/x\/player\/|\.m3u8(?:$|[?#])|\.mpd(?:$|[?#]))/iu.test(
     urlValue,
   );
@@ -707,7 +772,12 @@ function discoverTrackUrlsFromMetadata(
   }
 
   if (isDashManifest(text, contentType)) {
-    for (const resource of findDashSubtitleResources(text, sourceUrl)) {
+    const resources = findDashSubtitleResources(text, sourceUrl);
+    if (isHboMaxPage()) {
+      discoverHboMaxTracks(resources, requestGeneration);
+      return;
+    }
+    for (const resource of resources) {
       enqueueDiscoveredTrack(
         resource.url,
         requestGeneration,
@@ -717,6 +787,38 @@ function discoverTrackUrlsFromMetadata(
         resource.language,
       );
     }
+  }
+}
+
+/**
+ * Un épisode peut être précédé d'un récapitulatif : une période à part, avec ses propres fichiers
+ * et parfois bien plus de langues. On réunit les deux et on ignore les langues sans épisode.
+ */
+function discoverHboMaxTracks(
+  resources: ReturnType<typeof findDashSubtitleResources>,
+  generation: number,
+): void {
+  const length = ({ fromMs, untilMs }: { fromMs: number; untilMs?: number }): number =>
+    (untilMs ?? Number.MAX_SAFE_INTEGER) - fromMs;
+  const longest = Math.max(...resources.map(length));
+  const kept = new Set(
+    resources.filter((resource) => length(resource) === longest).map(({ groupKey }) => groupKey),
+  );
+  for (const resource of resources) {
+    if (!kept.has(resource.groupKey)) continue;
+    const { language, offsetMs, fromMs, untilMs } = resource;
+    const trackId = dashTrackId(resource.groupKey);
+    const key = placementKey(safeUrl(resource.url));
+    const placements = trackPlacements.get(key) ?? [];
+    placements.push({
+      trackId,
+      offsetMs,
+      fromMs,
+      ...(untilMs === undefined ? {} : { untilMs }),
+      ...(language ? { language } : {}),
+    });
+    trackPlacements.set(key, placements);
+    enqueueDiscoveredTrack(resource.url, generation, resource.kind, 1, trackId, language);
   }
 }
 

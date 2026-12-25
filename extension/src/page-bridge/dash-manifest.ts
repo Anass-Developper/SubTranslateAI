@@ -6,6 +6,13 @@ export interface DashSubtitleResource {
   /** Identité stable de la représentation, indépendante du numéro de segment. */
   trackKey: string;
   language?: string;
+  /** Même piste d'une période à l'autre : un récapitulatif puis l'épisode, par exemple. */
+  groupKey: string;
+  /** À ajouter aux temps du fichier pour retrouver ceux de la vidéo. */
+  offsetMs: number;
+  /** Partie de la vidéo couverte par la période. */
+  fromMs: number;
+  untilMs?: number;
 }
 
 const MAX_SEGMENTS_PER_REPRESENTATION = 720;
@@ -34,9 +41,14 @@ export function findDashSubtitleResources(
   const mpdDurationSec = parseIsoDuration(attribute(root, 'mediaPresentationDuration'));
   const mpdBase = resolveBase({ url: manifestUrl, explicit: false }, root);
 
+  let nextPeriodStartSec = 0;
   for (const [periodIndex, period] of children(root, 'Period').entries()) {
     const periodBase = resolveBase(mpdBase, period);
-    const periodDurationSec = parseIsoDuration(attribute(period, 'duration')) ?? mpdDurationSec;
+    const ownDurationSec = parseIsoDuration(attribute(period, 'duration'));
+    const periodDurationSec = ownDurationSec ?? mpdDurationSec;
+    const periodStartSec = parseIsoDuration(attribute(period, 'start')) ?? nextPeriodStartSec;
+    nextPeriodStartSec = periodStartSec + (ownDurationSec ?? 0);
+    const groupCounts = new Map<string, number>();
 
     for (const [setIndex, adaptationSet] of children(period, 'AdaptationSet').entries()) {
       if (!isTextAdaptationSet(adaptationSet)) continue;
@@ -61,9 +73,37 @@ export function findDashSubtitleResources(
           representationId,
         ].join('|');
 
+        const group = [
+          stripQuery(manifestUrl),
+          language ?? 'und',
+          ...['Role', 'Accessibility'].flatMap((name) =>
+            children(adaptationSet, name).map((element) => attribute(element, 'value') ?? ''),
+          ),
+        ].join('|');
+        const rank = groupCounts.get(group) ?? 0;
+        groupCounts.set(group, rank + 1);
+        const presentationOffsetSec =
+          (nonNegativeNumber(template && attribute(template, 'presentationTimeOffset')) ?? 0) /
+          ((template && positiveNumber(attribute(template, 'timescale'))) ?? 1);
+        const placement = {
+          groupKey: `${group}|${rank}`,
+          offsetMs: Math.round((periodStartSec - presentationOffsetSec) * 1_000),
+          fromMs: Math.round(periodStartSec * 1_000),
+          ...(ownDurationSec === undefined
+            ? {}
+            : { untilMs: Math.round((periodStartSec + ownDurationSec) * 1_000) }),
+        };
+
         const push = (url: string | null, kind: DashSubtitleResourceKind): void => {
-          if (!url || resources.has(url)) return;
-          resources.set(url, { url, kind, trackKey, ...(language ? { language } : {}) });
+          const key = `${url} ${placement.offsetMs}`;
+          if (!url || resources.has(key)) return;
+          resources.set(key, {
+            url,
+            kind,
+            trackKey,
+            ...(language ? { language } : {}),
+            ...placement,
+          });
         };
 
         if (template) {

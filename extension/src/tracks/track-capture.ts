@@ -36,7 +36,7 @@ const MAX_TRACK_CUES = 4_400;
 const MAX_TRACK_TEXT_CHARS = 250_000;
 const MAX_CUE_TEXT_CHARS = 2_000;
 const MAX_TRACK_TIMELINE_MS = 48 * 60 * 60 * 1_000;
-const MAX_CAPTURED_TRACKS = 24;
+const MAX_CAPTURED_TRACKS = 48;
 const NATIVE_TRACK_SCAN_MS = 1_000;
 
 export interface TimedTextResourcePayload {
@@ -47,6 +47,10 @@ export interface TimedTextResourcePayload {
   activeHint?: boolean;
   contentType: string;
   body: string;
+  /** Décalage entre les temps du fichier et ceux de la vidéo, et partie de la vidéo concernée. */
+  offsetMs?: number;
+  fromMs?: number;
+  untilMs?: number;
 }
 
 export interface CapturedSubtitleTrack {
@@ -103,8 +107,9 @@ export class TimedTextTrackCapture {
   }
 
   ingest(payload: TimedTextResourcePayload): CapturedSubtitleTrack | null {
-    const cues = parseCapturedTrackResource(payload);
+    const cues = placeCues(parseCapturedTrackResource(payload), payload);
     if (cues.length === 0) return null;
+    if (payload.activeHint) this.forgetOtherHints(payload);
     return this.storeTrack(payload, cues, false);
   }
 
@@ -169,6 +174,15 @@ export class TimedTextTrackCapture {
     }
   }
 
+  /** Le lecteur ne suit qu'une piste : la précédente ne doit pas reprendre la main. */
+  private forgetOtherHints({ platform, trackId }: TimedTextResourcePayload): void {
+    for (const [key, track] of this.tracks) {
+      const native = track.trackId.startsWith('native:');
+      if (track.platform !== platform || track.trackId === trackId || native) continue;
+      if (track.activeHint) this.tracks.set(key, { ...track, activeHint: false });
+    }
+  }
+
   private storeTrack(
     payload: Omit<TimedTextResourcePayload, 'body'> & { body?: string },
     rawCues: readonly Cue[],
@@ -202,6 +216,16 @@ export class TimedTextTrackCapture {
     for (const listener of this.listeners) listener(track);
     return track;
   }
+}
+
+function placeCues(
+  cues: Cue[],
+  { offsetMs = 0, fromMs = 0, untilMs = Number.POSITIVE_INFINITY }: TimedTextResourcePayload,
+): Cue[] {
+  if (!offsetMs && !fromMs && untilMs === Number.POSITIVE_INFINITY) return cues;
+  return cues
+    .map((cue) => ({ ...cue, startMs: cue.startMs + offsetMs, endMs: cue.endMs + offsetMs }))
+    .filter(({ startMs, endMs }) => endMs > fromMs && startMs < untilMs);
 }
 
 export function parseCapturedTrackResource(payload: TimedTextResourcePayload): Cue[] {
@@ -370,6 +394,9 @@ function isTimedTextResourcePayload(value: unknown): value is TimedTextResourceP
       (typeof payload.label === 'string' &&
         payload.label.trim().length > 0 &&
         payload.label.length <= 160)) &&
-    (payload.activeHint === undefined || typeof payload.activeHint === 'boolean')
+    (payload.activeHint === undefined || typeof payload.activeHint === 'boolean') &&
+    [payload.offsetMs, payload.fromMs, payload.untilMs].every(
+      (value) => value === undefined || Number.isFinite(value),
+    )
   );
 }
