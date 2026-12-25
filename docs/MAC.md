@@ -1,25 +1,32 @@
 # SubTranslateAI sur Mac
 
-Statut : pas encore prêt. Il manque un passage réussi du contrôle « macOS » sur GitHub, avec une
-vraie traduction.
+Statut : prêt
+
+Vérifié le 25 décembre 2026 sur un Mac Apple de GitHub (macOS 15) : contrôles, construction de l'app et
+vraie traduction de l'anglais vers le français et le chinois. L'extension chargée dans Chrome sur un
+Mac, devant une vraie vidéo, n'a pas encore été essayée.
 
 ## Ce qu'il faut
 
 - macOS 13.3 ou plus récent. Une puce Apple (M1 ou plus) est conseillée : la traduction passe par la
-  carte graphique. Sur un Mac Intel, le moteur est compilé pendant l'installation (`brew install
-cmake`) et n'utilise que le processeur. Ce cas n'a pas été essayé.
+  carte graphique. Sur un Mac Intel, le moteur est compilé pendant l'installation, ce qui demande
+  `cmake`, et n'utilise que le processeur. Ce cas n'a pas été essayé.
 - Environ 6 Go libres pour compiler, dont 1,4 Go pour le modèle de traduction.
 - Google Chrome. Safari n'est pas pris en charge.
 
 ## Installer
 
-Outils, si le Mac ne les a pas :
+Outils, si le Mac ne les a pas. La première commande ouvre une fenêtre d'Apple à valider ; attends
+la fin de son installation avant la suite.
 
 ```bash
 xcode-select --install
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-brew install node
+. "$HOME/.cargo/env"
 ```
+
+Il faut aussi Node 22 ou plus récent : `brew install node`, ou l'installateur de
+[nodejs.org](https://nodejs.org) si Homebrew n'est pas là.
 
 Puis :
 
@@ -34,7 +41,8 @@ cp -R target/release/bundle/macos/SubTranslateAI.app /Applications/
 open /Applications/SubTranslateAI.app
 ```
 
-Dans l'application, télécharge le modèle de traduction proposé (Hy-MT3 1.8B).
+Dans l'application, télécharge le modèle de traduction proposé (Hy-MT3 1.8B, 1,4 Go). La toute
+première traduction prend quelques dizaines de secondes, le temps de charger le modèle.
 
 ## Charger l'extension dans Chrome
 
